@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check assets/js/projects.js && node --check assets/js/land.js && node --check assets/js/main.js && node --check api/chat.js && node --check api/contact.js && node --check api/profile.js"
+    "land": "node tools/land.mjs",
+    "check": "node --check assets/js/projects.js && node --check assets/js/terrain.js && node --check assets/js/paint.js && node --check assets/js/land.js && node --check assets/js/main.js && node --check api/chat.js && node --check api/contact.js && node --check api/profile.js"
   },
   "engines": {
     "node": ">=20"

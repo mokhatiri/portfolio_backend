@@ -355,6 +355,7 @@ window.PROJECTS = [
   {
     id: "terrain",
     name: "Terrain and swarm",
+    swarm: true,
     field: 2,
     size: 0.75,
     state: "done",
@@ -369,7 +370,7 @@ window.PROJECTS = [
       ],
       [
         "You've already seen it",
-        "The land and the small lights on this site's map use the same noise and the same swarm rule, moved from Java to your browser. Made by a team of two.",
+        "The islands of this site grew from the same kind of noise, and the lights that search this mountain follow the same swarm rule, moved from Java to your browser. Made by a team of two.",
       ],
     ],
   },
