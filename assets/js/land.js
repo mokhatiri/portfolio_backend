@@ -172,7 +172,7 @@ const Land = (() => {
           const s = sample(o.low, i / (NX - 1), j / (NZ - 1)),
             a = -o.sx[v] * s,
             b = -o.sz[v] * s,
-            lit = mix(1, o.lit[j * 2 * F.NX + i * 2] / 255, s),
+            lit = mix(1, o.lit[v] / 255, s),
             n = (Math.max(0, a * L[0] + L[1] + b * L[2]) / Math.hypot(a, 1, b)) * lit;
           o.h[v] = sunk(o.y[v], s);
           o.shine[v] = n;
@@ -529,9 +529,10 @@ const Land = (() => {
     };
     const work = (job) => {
       if (worker) return worker.postMessage(job);
-      setTimeout(() => {
-        const W = job.make ? Terrain.make(job.make) : world;
-        answer({ data: { land: job.make && W, lit: Terrain.shade(W, job.L, job.low) } });
+      setTimeout(async () => {
+        const kept = job.make && (await Terrain.load(job.make, HERE)),
+          W = kept?.land || (job.make ? Terrain.make(job.make) : world);
+        answer({ data: { land: job.make && W, lit: kept?.lit || Terrain.shade(W, job.L, job.low) } });
       }, 30);
     };
     /* shadows follow the hour and the mountains; while one request is out, only the newest waits */
@@ -542,7 +543,7 @@ const Land = (() => {
       work({ L: tint.L, low: { ...low, d: low.d.slice() } });
     };
     const hire = () => {
-      const job = { make: { NX: Math.round((slim ? 500 : 1000) * dense), NZ: Math.round((slim ? 872 : 571) * dense), X, Z, place, sizes: projects.map((p) => p.size) }, L: tint.L };
+      const job = { make: plan(projects, slim, dense), L: tint.L };
       try {
         worker = new Worker(new URL("terrain.js", HERE));
         worker.onmessage = answer;
@@ -589,13 +590,25 @@ const Land = (() => {
       plain = true;
       quality = 1;
       moveQuality = 0.5;
+      restQuality = 1;
       painter = flat(canvas.getContext("2d", { willReadFrequently: true }));
       furnish();
     };
+    /* smoothing every edge costs the graphics inside a processor a third of their speed, so only real cards do it */
+    const strong = (() => {
+      try {
+        const gl = document.createElement("canvas").getContext("webgl"),
+          name = gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL || gl.RENDERER);
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        return /nvidia|geforce|rtx|radeon (rx|pro)|apple m\d/i.test(name);
+      } catch {
+        return false;
+      }
+    })();
     const begin = () => {
       const gl = canvas.getContext("webgl2", {
         alpha: true,
-        antialias: (devicePixelRatio || 1) < 1.5,
+        antialias: strong && (devicePixelRatio || 1) < 1.5,
         powerPreference: "high-performance",
         /* a computer that only pretends to have a graphics card is faster without it */
         failIfMajorPerformanceCaveat: true,
@@ -748,7 +761,11 @@ const Land = (() => {
       swarm = { T: 0, out: 0, mouse: [0, 0, 0], size: 1 };
     let fly = -1,
       told = 0,
-      written = false;
+      written = false,
+      shown = 0,
+      allOff = false,
+      wasBlank = false,
+      stirred = 0;
     /* how far a visitor has turned and tilted the land by hand */
     const hand = { yaw: 0, tip: 0, toYaw: 0, toTip: 0 },
       /* the lens that brings the colours back, in pixels */
@@ -823,7 +840,11 @@ const Land = (() => {
       resize = false,
       redraw = true,
       moved = 0,
-      moveQuality = 1,
+      /* how sharp the land is while it moves and while only the sea does: found out along the way */
+      moveQuality = plain ? 1 : 0.75,
+      restQuality = plain ? 1 : 0.85,
+      best = 1,
+      quick = 0,
       old = new Float32Array(16),
       state = "",
       viewWas = "";
@@ -871,17 +892,21 @@ const Land = (() => {
       hand.tip += (hand.toTip - hand.tip) * Math.min(1, go * 1.6);
       /* mountains rise or sink towards the height they should have */
       if (grow.some((g, k) => Math.abs(grown[k] - g) > 0.004)) {
+        stirred = now;
         for (let k = 0; k < K; k++) grow[k] = Math.abs(grown[k] - grow[k]) < 0.006 ? grown[k] : mix(grow[k], grown[k], still ? 1 : go * 0.8);
         settle();
-        shadow("isles");
+        shadow();
       }
       side += ((chosen >= 0 ? 0.42 : want.stop >= 0 ? -0.4 : side) - side) * go * 0.6;
       turn += (want.turn - turn) * slowGo;
       for (const k in live) live[k] += (want[k] - live[k]) * slowGo;
       look += (mouse - look) * go * 0.5;
-      if (now - awake < 6000) sway += dt;
+      if (now - awake < 6000 && breath) sway += dt;
       const there = world && painter?.ready;
-      if (there) canvas.classList.add("on");
+      if (there && !shown) {
+        shown = now;
+        canvas.classList.add("on");
+      }
       if (fly < 0 && there) fly = still || plain || rise > 0.02 || want.rise > 0.02 || want.isle >= 0 ? FLIGHT : 0;
       if (want.ink > 0.5) fly = FLIGHT;
       if (snap) {
@@ -1022,11 +1047,11 @@ const Land = (() => {
       lastView = { eye, x, y, z, f, asp, sx, sy };
       /* the land is drawn only when the camera moves; once it rests it is drawn one last time at full sharpness */
       const moving = m.some((v, i) => Math.abs(v - old[i]) > (plain ? 3e-3 : 1e-5));
-      if (moving) {
+      if (moving || stirred === now) {
         old = m;
         moved = now;
-        if (!settled()) sharpness(moveQuality);
-      } else if (now - moved > 200) sharpness(1);
+        sharpness(breath && settled() ? restQuality : moveQuality);
+      } else if (now - moved > 200) sharpness(breath && !settledInk() ? restQuality : 1);
       /* where the sky begins and where the sun stands, for the page behind the canvas */
       const over = z[1] / y[1],
         hz = ((1 - over * f + sy) / 2) * HH,
@@ -1046,7 +1071,7 @@ const Land = (() => {
       lens[2] = still ? 0 : lens[2] + (wide - lens[2]) * go * 0.5;
       lensMoves = lens.some((v, i) => Math.abs(v - lensWas[i]) > 0.06);
       if (lens[2] < 0.5) lens[2] = 0;
-      if (painter?.fading) redraw = true;
+      if (painter?.fading || (swarm.T > 0 && swarm.T < 5 && swarm.out < 1)) redraw = true;
       const scene = moving || redraw || lensMoves || (breath && !settledInk());
       redraw = false;
       if (scene) {
@@ -1102,7 +1127,14 @@ const Land = (() => {
           lights
             ? lights.has(i)
             : on < 0 || i === on || edges.some((e) => (e.a === on && e.b === i) || (e.b === on && e.a === i));
-      ctx.clearRect(0, 0, W, HH);
+      /* an empty layer still costs time, so it leaves while there is nothing on it: the opening and the flight */
+      const blank = !plain && named <= 0 && up < 0.02 && n < 0.02 && lens[2] === 0;
+      if (blank !== wasBlank) {
+        wasBlank = blank;
+        overlay.style.visibility = blank ? "hidden" : "";
+      }
+      if (!blank) ctx.clearRect(0, 0, W, HH);
+      if (shown && now - shown > 600) canvas.parentElement.classList.toggle("solid", !plain);
       if (plain && stars && swarm.out < 1) {
         const go = ease(clamp(swarm.T / 1.6, 0, 1)),
           fly2 = swarm.out ** 2;
@@ -1229,7 +1261,8 @@ const Land = (() => {
         order = projects
           .map((_, i) => i)
           .sort((a, b) => (b === on) - (a === on) || projects[b].size - projects[a].size);
-      for (const i of order) {
+      const off = named <= 0;
+      for (const i of off && allOff ? [] : order) {
         const [a, b] = place[i],
           g = ground(a, b),
           r = project(a, g, b),
@@ -1285,7 +1318,7 @@ const Land = (() => {
         t.firstChild.style.height = Math.max(0, r[1] - y - th) + "px";
         if (i === hover && show && chosen < 0) onHover?.(i, left, y, w, th);
       }
-      names.forEach((d) => {
+      (off && allOff ? [] : names).forEach((d) => {
         const r = project(...namedAt(d));
         const o = r[1] < 62 ? 0 : Math.max(0, up * 1.6 - 0.6) * clamp(1 - live.ink * 5, 0, 1);
         d.e.style.opacity = lights && ![...lights].some((i) => projects[i].field === names.indexOf(d)) ? o * 0.3 : o;
@@ -1293,11 +1326,12 @@ const Land = (() => {
         d.e.style.pointerEvents = o > 0.5 && chosen < 0 && want.ink < 0.5 ? "" : "none";
         d.e.style.transform = `translate(-50%,-50%) translate(${r[0].toFixed(1)}px,${r[1].toFixed(1)}px)`;
       });
+      allOff = off;
       if (swarm.T > 3.1 && !written) {
         written = true;
         onName?.();
       }
-      const v = [up, n, live.ink, hz / HH, sunX / W, lens[2] && lens[0], lens[2] && lens[1], lens[2], want.isle, tint.night, named].map((x) => (+x).toFixed(3)).join();
+      const v = [up, n, live.ink, ...(there && live.ink < 0.001 && now - shown > 1200 ? [0, 0] : [hz / HH, sunX / W]), lens[2] && lens[0], lens[2] && lens[1], lens[2], want.isle, tint.night, named].map((x) => (+x).toFixed(3)).join();
       if (v !== viewWas) {
         viewWas = v;
         onView?.(up, n, radius, { hz, sunX, sunY: ahead < -0.1 ? ((1 - (f * dirY) / -ahead + sy) / 2) * HH : -9999, lens, isle: want.isle, named });
@@ -1333,17 +1367,31 @@ const Land = (() => {
       /* while scrolling or flying, lower the resolution if frames take too long */
       if (!calm && gap < 400) {
         slow += gap;
-        if (++count === 12) {
-          if (slow / 12 > 21 && moveQuality > (plain ? 0.3 : 0.42)) moveQuality *= 0.8;
+        if (++count === 8) {
+          const mean = slow / 8;
+          if (mean > 24 && moveQuality > (plain ? 0.3 : 0.42)) {
+            best = moveQuality;
+            moveQuality = Math.max(plain ? 0.3 : 0.42, moveQuality * (mean > 45 ? 0.65 : 0.8));
+            if (!plain) restQuality = Math.min(restQuality, Math.max(0.6, moveQuality * 1.25));
+          } else if (mean < 17.5 && !plain && ++quick > 2 && moveQuality < 1) {
+            /* fast enough: sharper again, but not up to where it was too slow before */
+            quick = 0;
+            moveQuality = Math.min(moveQuality * 1.15, best < 1 ? best * 0.92 : 1);
+          }
           slow = count = 0;
         }
-      } else {
-        slow = count = 0;
-        if (breath && gap < 400) {
-          lazy = Math.max(0, lazy + (gap > 52 ? 2 : -1));
-          if (lazy > 24) breath = false;
+      } else if (breath && gap < 400) {
+        slow += gap;
+        if (++count === 8) {
+          const mean = slow / 8;
+          if (mean > 38 && restQuality > 0.6) restQuality = Math.max(0.6, restQuality * 0.85);
+          else if (mean < 34 && restQuality < 1 && ++quick > 3 && restQuality < best) restQuality = Math.min(1, restQuality * 1.06);
+          /* still too much work: the sea holds its breath, and one last sharp picture stays */
+          lazy = mean > 50 && restQuality <= 0.6 ? lazy + 1 : 0;
+          if (lazy > 3) breath = false;
+          slow = count = 0;
         }
-      }
+      } else slow = count = 0;
       frame(now);
     };
     const run = () => {
@@ -1468,6 +1516,12 @@ const Land = (() => {
           raf = 0;
           gather();
         }
+        /* turned on at the start of the page, the flight begins again */
+        if (!v && !plain && want.rise < 0.02 && want.isle < 0 && want.ink < 0.5) {
+          fly = swarm.T = 0;
+          written = false;
+          snap = true;
+        } else if (!v && written) onName?.();
         redraw = true;
         resize = true;
         run();
@@ -1486,5 +1540,19 @@ const Land = (() => {
       },
     };
   }
-  return { start, layout, links };
+  /* the shape of the land for one kind of window, and all of them, built ahead of time */
+  function plan(projects, slim, dense) {
+    const [X, Z] = slim ? [0.86, 1.5] : [1.75, 1];
+    return { NX: Math.round((slim ? 500 : 1000) * dense), NZ: Math.round((slim ? 872 : 571) * dense), X, Z, place: layout(projects, X, Z, slim), sizes: projects.map((p) => p.size) };
+  }
+  const kept = (projects) =>
+    [false, true].flatMap((slim) =>
+      [1, 0.75].map((dense) => {
+        const o = plan(projects, slim, dense),
+          W = Terrain.make(o);
+        return { name: `${o.NX}x${o.NZ}.bin`, bytes: Terrain.pack(W, o, Terrain.shade(W, hourOf(0.36).L)) };
+      }),
+    );
+
+  return { start, layout, links, kept };
 })();

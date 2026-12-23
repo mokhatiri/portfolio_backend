@@ -15,7 +15,7 @@
         return null;
       }
     };
-  let still = reduced || saved() === "off";
+  let still = saved() ? saved() === "off" : reduced;
   const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
     stage = $("#top"),
     me = $(".me"),
@@ -55,6 +55,7 @@
       skyBox.style.transform = `translateY(${hz.toFixed(1)}px)`;
       skyBox.firstElementChild.style.transform = `translate(${sunX.toFixed(1)}px,${(sunY - hz).toFixed(1)}px)`;
       paper.style.clipPath = `circle(${radius}px)`;
+      paper.style.visibility = radius > 0 ? "" : "hidden";
       paper.style.setProperty("--lens", `radial-gradient(circle at ${lens[0].toFixed(1)}px ${lens[1].toFixed(1)}px,transparent ${lens[2].toFixed(1)}px,#000 ${(lens[2] + 0.6).toFixed(1)}px)`);
       paper.classList.toggle("holed", lens[2] > 0);
       $("#tags").classList.toggle("ink", ink > 0.45);
@@ -1177,7 +1178,7 @@
   const flips = $$(".flip"),
     say3d = () =>
       flips.forEach((b) => {
-        b.textContent = still ? "Turn on 3D" : "Turn off 3D";
+        b.textContent = !still ? "Turn off 3D" : me.contains(b) ? "Play the flight" : "Turn on 3D";
       });
   flips.forEach(
     (b) =>
@@ -1187,6 +1188,7 @@
           localStorage.setItem("3d", still ? "off" : "on");
         } catch {}
         document.documentElement.classList.toggle("calm", still);
+        if (!still) me.classList.remove("written");
         land?.calm(still);
         say3d();
         onScroll();

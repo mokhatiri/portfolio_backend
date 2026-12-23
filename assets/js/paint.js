@@ -51,8 +51,8 @@ const Paint = (() => {
     vec3 R=reflect(-E,N); R.y=abs(R.y)+.003;
     vec3 sky=heaven(normalize(R),0.);
     if(E.y<.75){
-      vec3 M=reflect(-E,normalize(vec3(n.x*.05,1.,n.y*.05))); M.y=abs(M.y)+.002; vec3 q=p; float s=.012,h=0.;
-      for(int i=0;i<16;i++){ q+=M*s; s*=1.27; if(abs(q.x)>ext.x||abs(q.z)>ext.y) break;
+      vec3 M=reflect(-E,normalize(vec3(n.x*.05,1.,n.y*.05))); M.y=abs(M.y)+.002; vec3 q=p; float s=.014,h=0.;
+      for(int i=0;i<11;i++){ q+=M*s; s*=1.45; if(abs(q.x)>ext.x||abs(q.z)>ext.y) break;
         vec2 w=at(q.xz); float y=sunk(textureLod(form,w,1.).r,lift(w)); if(y>q.y){ h=smoothstep(0.,.008+.05*s,y-q.y+.004); sky=mix(sky,ground(y,sunlit(w,2.)),h*.92); break; } }
     }
     float d=max(-h,0.); vec3 path=exp(-d*vec3(30.,9.,7.5)*(1.+.6/max(E.y,.25)))*smoothstep(.24,.08,d);
@@ -258,7 +258,7 @@ const Paint = (() => {
     /* scrolling lets the swarm go again */
     p+=normalize(vec2(b.z-.5,b.w-.7)+1e-3)*out1*out1*(200.+900.*b.x);
     float big=b.x*b.x*b.x; k=(.72+.28*sin(t*(1.4+b.w*2.)+b.z*40.))*smoothstep(0.,1.2,T-b.w*.8)*(1.-out1); c=b.w;
-    gl_Position=vec4(p/res*vec2(2.,-2.)+vec2(-1.,1.),0.,1.); gl_PointSize=px*(3.5+3.2*big+7.*step(.95,b.x));
+    gl_Position=vec4(p/res*vec2(2.,-2.)+vec2(-1.,1.),.9999,1.); gl_PointSize=px*(3.5+3.2*big+7.*step(.95,b.x));
   }`;
   const STAR_FS = `#version 300 es
   precision highp float; in float k; in float c; out vec4 o;
@@ -409,7 +409,9 @@ const Paint = (() => {
         const g = n % 4;
         flock.push((rnd(g, 5, 91) * 1.5 - 0.75) * X, 0.26 + rnd(g, 6, 91) * 0.1 + rnd(n, 7, 91) * 0.03, g * 1.5 + rnd(n, 8, 91) * 0.5, (g % 2 ? 0.55 : 0.05) + rnd(n, 9, 91) * 0.4);
       }
-      o = { W, lit, n: idx.length, trees: W.trees.length / 6, lamps: W.lamps.length / 4, birds: flock.length / 4, fleet, deep, boats: new Float32Array(Math.max(1, fleet.length) * 4), t: 0 };
+      const HX = ((NX - 1) >> 1) + 1,
+        HZ = ((NZ - 1) >> 1) + 1;
+      o = { W, lit, HX, HZ, n: idx.length, trees: W.trees.length / 6, lamps: W.lamps.length / 4, birds: flock.length / 4, fleet, deep, boats: new Float32Array(Math.max(1, fleet.length) * 4), t: 0 };
       o.mesh = vao(() => {
         buf(y);
         attr(0, 1, 0, 0);
@@ -440,7 +442,7 @@ const Paint = (() => {
       });
       o.form = texture(SLOT.form, false, smooth, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, NX, NZ, 0, gl.RGBA, gl.HALF_FLOAT, W.form));
       o.cover = texture(SLOT.cover, false, true, () => bytes(gl.RGBA, NX, NZ, W.cover));
-      o.light = texture(SLOT.light, false, true, () => bytes(gl.RG, NX, NZ, both(lit, lit)));
+      o.light = texture(SLOT.light, false, true, () => bytes(gl.RG, HX, HZ, both(lit, lit)));
       o.low = texture(SLOT.low, false, false, () => bytes(gl.RED, 1, 1, new Uint8Array([255])));
     }
     const bind = (slot, x) => {
@@ -473,7 +475,7 @@ const Paint = (() => {
       light(lit) {
         if (!o) return;
         bind(SLOT.light, o.light);
-        bytes(gl.RG, o.W.NX, o.W.NZ, both(o.lit, lit));
+        bytes(gl.RG, o.HX, o.HZ, both(o.lit, lit));
         gl.generateMipmap(gl.TEXTURE_2D);
         o.lit = lit;
         since = performance.now();
@@ -561,13 +563,15 @@ const Paint = (() => {
         if (sky && v.swarm.T > 0 && v.swarm.out < 1) {
           const s = P.star;
           gl.useProgram(s.p);
-          gl.disable(gl.DEPTH_TEST);
+          /* the stars are as far away as the sky, so mountains stand in front of them */
+          gl.depthMask(false);
           gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
           gl.uniform2f(s.u("res"), canvas.clientWidth, canvas.clientHeight);
           gl.uniform3fv(s.u("mouse"), v.swarm.mouse);
           for (const [k, x] of [["T", v.swarm.T], ["out1", v.swarm.out], ["t", v.t], ["px", d * v.swarm.size]]) gl.uniform1f(s.u(k), x);
           gl.bindVertexArray(sky.v);
           gl.drawArrays(gl.POINTS, 0, sky.n);
+          gl.depthMask(true);
         }
         gl.bindVertexArray(null);
       },

@@ -171,25 +171,29 @@ const Terrain = (() => {
 
   /* how much sun reaches each point: walk towards the sun and see what stands in the way.
      low says how far each part stands out of the water, for mountains that have gone under */
-  function shade({ NX, NZ, X, y }, L, low) {
-    const cell = (2 * X) / (NX - 1),
+  function shade(W, L, low) {
+    /* every second point is enough: shadows have soft edges */
+    const NX = ((W.NX - 1) >> 1) + 1,
+      NZ = ((W.NZ - 1) >> 1) + 1,
+      cell = W.cell * 2,
       V = NX * NZ,
       solid = new Float32Array(V),
       out = new Uint8Array(V);
     let top = 0;
     for (let j = 0, v = 0; j < NZ; j++)
       for (let i = 0; i < NX; i++, v++) {
-        const h = low ? sunk(y[v], sample(low, i / (NX - 1), j / (NZ - 1))) : y[v];
+        const y = W.y[j * 2 * W.NX + i * 2],
+          h = low ? sunk(y, sample(low, i / (NX - 1), j / (NZ - 1))) : y;
         solid[v] = h > 0 ? h : 0;
         if (h > top) top = h;
       }
     const flat = Math.hypot(L[0], L[2]) || 1e-6,
       climb = (L[1] / flat) * cell,
-      far = Math.min(260, Math.ceil(top / climb)),
+      far = Math.min(130, Math.ceil(top / climb)),
       ks = [],
       di = [],
       dj = [];
-    for (let k = 1.5; k < far; k += k < 24 ? 1 : 2) {
+    for (let k = 1.25; k < far; k += k < 16 ? 0.75 : 1.5) {
       ks.push(k);
       di.push(Math.round((L[0] / flat) * k));
       dj.push(Math.round((L[2] / flat) * k));
@@ -247,8 +251,6 @@ const Terrain = (() => {
         y[v] = mix(y[v], -0.5, Math.max((1 - sm(0.02, 0.24, e)) * sm(0.015, 0.11, -y[v]), 1 - sm(0, 0.03, e)));
       }
     const solid = y.map((v) => Math.max(v, 0)),
-      form = new Uint16Array(V * 4),
-      idx = new Uint32Array(((NX - 1) >> 1) * ((NZ - 1) >> 1) * 6),
       cover = new Uint8Array(V * 4),
       b1 = blur(solid, NX, NZ, 3),
       b2 = blur(solid, NX, NZ, 10),
@@ -278,10 +280,6 @@ const Terrain = (() => {
             trees.push(x + (rnd(i, j, 79) - 0.5) * cell, h - s * 0.12, z + (rnd(i, j, 80) - 0.5) * cell, s, v, rnd(i, j, 81));
           }
         }
-        form[v * 4] = half(h);
-        form[v * 4 + 1] = half(gx);
-        form[v * 4 + 2] = half(gz);
-        form[v * 4 + 3] = half(open);
         cover[v * 4] = wood * 255;
         cover[v * 4 + 1] = crest * 255;
         cover[v * 4 + 2] = open * 255;
@@ -298,6 +296,24 @@ const Terrain = (() => {
       if (fbm(x * 5 + 40, z * 5, 2, 13) < 0.5) continue;
       lamps.push(x, y[v] + 0.004, z, 0.6 + rnd(n, 3, 92) * 0.7);
     }
+    return shape(Object.assign(W, { cover, trees: new Float32Array(trees), lamps: new Float32Array(lamps) }));
+  }
+
+  /* what the graphics card wants to know: heights with their slopes, and triangles */
+  function shape(W) {
+    const { NX, NZ, y, cell, cover } = W,
+      form = new Uint16Array(NX * NZ * 4),
+      idx = new Uint32Array(((NX - 1) >> 1) * ((NZ - 1) >> 1) * 6);
+    for (let j = 0, v = 0; j < NZ; j++) {
+      const up = j ? NX : 0,
+        down = j < NZ - 1 ? NX : 0;
+      for (let i = 0; i < NX; i++, v++) {
+        form[v * 4] = half(y[v]);
+        form[v * 4 + 1] = half((y[i < NX - 1 ? v + 1 : v] - y[i ? v - 1 : v]) / (2 * cell));
+        form[v * 4 + 2] = half((y[v + down] - y[v - up]) / (2 * cell));
+        form[v * 4 + 3] = half(cover[v * 4 + 2] / 255);
+      }
+    }
     /* the mesh uses every second point; the light on it still knows them all */
     for (let j = 0, q = 0; j + 2 < NZ; j += 2)
       for (let i = 0; i + 2 < NX; i += 2) {
@@ -310,19 +326,97 @@ const Terrain = (() => {
         idx[q++] = b;
         idx[q++] = b + 2;
       }
-    return Object.assign(W, { idx, form, cover, trees: new Float32Array(trees), lamps: new Float32Array(lamps) });
+    return Object.assign(W, { idx, form });
   }
+
   const make = (o) => finish(islands(o));
-  return { mix, clamp, sm, unit, fbm, rnd, blur, make, shade, sample, sunk };
+
+  /* Building the land takes a slow computer seconds, so it is also kept in small files, one for each shape of
+     window (tools/land.mjs writes them). A file knows which projects it was made for: when it doesn't match, or
+     can't be read, the land is built on the spot. */
+  const VERSION = 1,
+    STEP = 5e-5;
+  const key = ({ NX, NZ, X, Z, place, sizes }) => [VERSION, NX, NZ, X, Z, ...place.flat().map((v) => v.toFixed(3)), ...sizes].join();
+  /* each height is stored as its difference from what its neighbours promise */
+  const guess = (a, v, i, NX) => (i && v >= NX ? a[v - 1] + a[v - NX] - a[v - NX - 1] : i ? a[v - 1] : v ? a[v - NX] : 0);
+  function pack(W, o, lit) {
+    const { NX, NZ } = W,
+      V = NX * NZ,
+      half2 = lit.length,
+      HX = ((NX - 1) >> 1) + 1,
+      q = Int32Array.from(W.y, (y) => Math.round((y + 0.5) / STEP)),
+      out = new Uint8Array(V * 2 + half2 * 4);
+    for (let v = 0; v < V; v++) {
+      const d = q[v] - guess(q, v, v % NX, NX),
+        z = d < 0 ? -2 * d - 1 : 2 * d;
+      out[v] = z & 255;
+      out[V + v] = z >> 8;
+    }
+    for (let h = 0; h < half2; h++) {
+      const v = ((h / HX) | 0) * 2 * NX + (h % HX) * 2;
+      for (let k = 0; k < 3; k++) out[V * 2 + half2 * k + h] = W.cover[v * 4 + k] & 252;
+      out[V * 2 + half2 * 3 + h] = lit[h] & 248;
+    }
+    const { snow, dry, steep, tree, size, grove, cell } = W,
+      small = (a) => Array.from(a, (v) => +v.toFixed(4)),
+      head = new TextEncoder().encode(JSON.stringify({ key: key(o), W: { NX, NZ, X: W.X, Z: W.Z, cell, snow, dry, steep, tree, size, grove }, trees: small(W.trees), lamps: small(W.lamps) }));
+    const all = new Uint8Array(4 + head.length + out.length);
+    new DataView(all.buffer).setUint32(0, head.length, true);
+    all.set(head, 4);
+    all.set(out, 4 + head.length);
+    return all;
+  }
+  function unpack(all, o) {
+    const n = new DataView(all.buffer).getUint32(0, true),
+      head = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + n)));
+    if (head.key !== key(o)) return null;
+    const { NX, NZ } = head.W,
+      V = NX * NZ,
+      HX = ((NX - 1) >> 1) + 1,
+      HZ = ((NZ - 1) >> 1) + 1,
+      H = HX * HZ,
+      d = all.subarray(4 + n),
+      q = new Int32Array(V),
+      y = new Float32Array(V),
+      cover = new Uint8Array(V * 4).fill(255);
+    if (d.length !== V * 2 + H * 4) return null;
+    for (let j = 0, v = 0; j < NZ; j++)
+      for (let i = 0; i < NX; i++, v++) {
+        const z = d[v] | (d[V + v] << 8);
+        q[v] = guess(q, v, i, NX) + (z & 1 ? -(z + 1) / 2 : z / 2);
+        y[v] = q[v] * STEP - 0.5;
+        /* woods, crests and corners are kept for every second point */
+        const a = (j >> 1) * HX + (i >> 1),
+          r = i & 1 && (i >> 1) < HX - 1 ? 1 : 0,
+          b = j & 1 && (j >> 1) < HZ - 1 ? HX : 0;
+        for (let k = 0; k < 3; k++) {
+          const p = V * 2 + H * k + a;
+          cover[v * 4 + k] = (d[p] + d[p + r] + d[p + b] + d[p + r + b]) >> 2;
+        }
+      }
+    const land = shape({ ...head.W, y, cover, trees: new Float32Array(head.trees), lamps: new Float32Array(head.lamps) });
+    return { land, lit: d.slice(V * 2 + H * 3) };
+  }
+  async function load(o, base) {
+    try {
+      const r = await fetch(new URL(`../land/${o.NX}x${o.NZ}.bin`, base));
+      if (!r.ok) return null;
+      return unpack(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), o);
+    } catch {
+      return null;
+    }
+  }
+  return { mix, clamp, sm, unit, fbm, rnd, blur, make, shade, sample, sunk, pack, unpack, load };
 })();
 
-/* as a worker: make the land once, then work out its shadows again whenever the light or the land changes */
-if (typeof document === "undefined") {
+/* as a worker: fetch or make the land once, then work out its shadows again whenever the light or the land changes */
+if (typeof document === "undefined" && typeof postMessage === "function") {
   let W;
-  onmessage = ({ data: { make, L, low } }) => {
+  onmessage = async ({ data: { make, L, low } }) => {
     if (make) {
-      W = Terrain.make(make);
-      const lit = Terrain.shade(W, L);
+      const kept = await Terrain.load(make, location.href);
+      W = kept?.land || Terrain.make(make);
+      const lit = kept?.lit || Terrain.shade(W, L);
       /* the worker keeps the heights; everything else moves to the page */
       postMessage({ land: { ...W, y: W.y.slice() }, lit }, [W.idx.buffer, W.form.buffer, W.cover.buffer, W.trees.buffer, W.lamps.buffer, lit.buffer]);
     } else {
