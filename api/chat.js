@@ -2,7 +2,7 @@ import { profileContext } from "./profile.js";
 
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://mokhatiri.github.io",
-  "https://portfolio-backend-mu-mauve.vercel.app/",
+  "https://mohammedkhatiri.vercel.app",
   "http://localhost:3000",
   "http://localhost:5173",
   "http://127.0.0.1:5500",
