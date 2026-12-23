@@ -117,6 +117,17 @@
                 ? $("#work")
                 : null;
     nav.classList.toggle("bw", s > 3.52);
+    /* black letters on white pages, white on black: worked out here, because blending the two fails in Safari */
+    const paper = (at) => {
+      if (y >= end - at) return false;
+      if (y >= start(index) - at) return true;
+      if (y >= start(path) - at) return false;
+      if (y >= start(about) - at) return true;
+      const e = scenes.findLast((e) => (y - start(e)) / unit > COME * 0.5);
+      return e ? e.firstElementChild.className === "w" : !!land && s > 3.7;
+    };
+    nav.classList.toggle("light", paper(28));
+    ticks.classList.toggle("light", paper(vh / 2));
     const plain =
       (here === about && y > start(about) - 60) || (here === index && y > start(index) - 60 && y < end - 60);
     nav.classList.toggle("solid", plain);
@@ -256,6 +267,28 @@
       if (pts.every((o) => Math.hypot((o[0] - p[0]) * 1.7, o[1] - p[1]) > 0.085)) pts.push(p);
       else if (r() < 0.02) pts.push(p);
     }
+    /* the number is drawn on the canvas, exactly where the page would put it */
+    const word = $("#mnemosyne .bang");
+    let glyphs = [],
+      face = "";
+    const read = () => {
+      const o = c.getBoundingClientRect(),
+        css = getComputedStyle(word),
+        foot = document.createElement("i"),
+        spot = document.createRange();
+      foot.style.cssText = "display:inline-block;width:0;height:0";
+      word.append(foot);
+      const base = foot.getBoundingClientRect().bottom - o.top;
+      foot.remove();
+      face = `${css.fontWeight} ${css.fontSize} "Hanken Grotesk",sans-serif`;
+      glyphs = [...word.textContent].map((l, i) => {
+        spot.setStart(word.firstChild, i);
+        spot.setEnd(word.firstChild, i + 1);
+        return [l, spot.getBoundingClientRect().left - o.left, base];
+      });
+      word.classList.add("drawn");
+    };
+    document.fonts?.ready.then(() => (W = 0));
     loops.mnemosyne = (t) => {
       const d = Math.min(devicePixelRatio || 1, 1.5);
       if (W !== c.clientWidth || H !== c.clientHeight) {
@@ -263,6 +296,7 @@
         H = c.clientHeight;
         c.width = W * d;
         c.height = H * d;
+        read();
       }
       const m = lead(t);
       q = q ? [q[0] + (m.x - q[0]) * 0.16, q[1] + (m.y - q[1]) * 0.16] : [m.x, m.y];
@@ -277,7 +311,7 @@
           .sort((a, b) => a[0] - b[0])
           .slice(0, 5)
           .map((a) => a[1]);
-      g.fillStyle = g.strokeStyle = "#fff";
+      g.fillStyle = g.strokeStyle = "#000";
       g.beginPath();
       k.forEach((p, i) => {
         if (!near.includes(i)) {
@@ -310,6 +344,13 @@
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText("?", q[0], q[1] + 1);
+      /* the number goes on last and turns whatever it covers white */
+      g.globalCompositeOperation = "xor";
+      g.font = face;
+      g.textAlign = "left";
+      g.textBaseline = "alphabetic";
+      glyphs.forEach((a) => g.fillText(...a));
+      g.globalCompositeOperation = "source-over";
     };
   }
 
@@ -860,12 +901,45 @@
     .map((s) => `<button type="button" aria-pressed="false">${s}</button>`)
     .join("");
   $("#dock").onclick = (e) => {
+    if ($("#dock").classList.contains("held")) return;
     const b = e.target.closest("button");
     if (!b) return;
     const on = b.getAttribute("aria-pressed") !== "true";
     $$("#dock button").forEach((x) => x.setAttribute("aria-pressed", on && x === b));
     land?.light(on ? SKILLS[b.textContent].split(" ").map(at) : null);
   };
+
+  /* the skills row: arrows and dragging for a mouse, swiping for the rest */
+  {
+    const dock = $("#dock"),
+      [back, more] = $$(".slide");
+    const ends = () => {
+      back.hidden = dock.scrollLeft < 4;
+      more.hidden = dock.scrollLeft > dock.scrollWidth - dock.clientWidth - 4;
+    };
+    const slide = (way) =>
+      dock.scrollBy({ left: way * dock.clientWidth * 0.7, behavior: still ? "instant" : "smooth" });
+    back.onclick = () => slide(-1);
+    more.onclick = () => slide(1);
+    dock.addEventListener("scroll", ends, { passive: true });
+    new ResizeObserver(ends).observe(dock);
+    document.fonts?.ready.then(ends);
+    let from = null;
+    dock.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button === 0) from = { x: e.clientX, left: dock.scrollLeft };
+    });
+    addEventListener("pointermove", (e) => {
+      if (!from) return;
+      if (Math.abs(e.clientX - from.x) > 6) dock.classList.add("held");
+      if (dock.classList.contains("held")) dock.scrollLeft = from.left - (e.clientX - from.x);
+    });
+    for (const n of ["pointerup", "pointercancel"])
+      addEventListener(n, () => {
+        from = null;
+        /* after the click that ends a drag, so letting go doesn't pick a skill */
+        setTimeout(() => dock.classList.remove("held"));
+      });
+  }
 
   /* full list, with search */
   let field = -1;
@@ -1036,67 +1110,6 @@
     onScroll();
   };
   refresh();
-  /* A short breath at the map, the ink map and each scene. However hard the wheel is spun, the page stops there
-     for a moment and then lets go. Only for wheel and touch: links, keys and the scroll bar are never held. */
-  const HOLD = 900,
-    HOLD_MAX = 1700;
-  let driver = "",
-    finger = false,
-    before = scrollY,
-    hold = null,
-    lastWheel = { t: 0, d: 0 };
-  const gates = () => [
-    ...(land ? [unit * 1.45, unit * (INK[1] + 0.06)] : []),
-    ...scenes.map((e) => start(e) + unit * (COME + ACT + 0.05)),
-    ...years.slice(1).map((_, k) => start(path) + ((tops.get(path)[1] - vh) * (k + 1.04)) / PATH),
-  ];
-  const release = () => (hold = null);
-  addEventListener(
-    "wheel",
-    (e) => {
-      const t = performance.now(),
-        d = Math.abs(e.deltaY);
-      driver = "wheel";
-      /* a trackpad keeps coasting after the fingers leave: small, fast, fading steps. Wait those out too. */
-      if (hold && d < 60 && d <= lastWheel.d && t - lastWheel.t < 90)
-        hold.until = Math.max(hold.until, Math.min(hold.from + HOLD_MAX, t + 120));
-      if (hold && e.deltaY < 0) release();
-      lastWheel = { t, d };
-    },
-    { passive: true },
-  );
-  addEventListener("touchstart", () => ((driver = "touch"), (finger = true)), { passive: true });
-  for (const n of ["touchend", "touchcancel"]) addEventListener(n, () => (finger = false), { passive: true });
-  for (const n of ["keydown", "click", "mousedown"])
-    addEventListener(n, () => ((driver = ""), release()), { capture: true });
-  const pin = () => {
-    if (Math.abs(scrollY - hold.at) > 1) scrollTo({ top: hold.at, behavior: "instant" });
-    before = hold.at;
-  };
-  const breathe = () => {
-    const t = performance.now(),
-      y = scrollY;
-    if (hold && (t > hold.until || y < hold.at - vh * 0.5)) release();
-    if (hold) return pin();
-    if (driver && !still && current < 0 && y > before && y - before < vh * 3) {
-      const at = gates().find((g) => before < g - 2 && y >= g - 2);
-      if (at) {
-        hold = {
-          at: Math.round(at),
-          from: t,
-          until: t + (land && Math.abs(at - unit * (INK[1] + 0.06)) < 2 ? 1700 : HOLD),
-        };
-        if (driver === "touch" && !finger) {
-          /* stops a flick that is still coasting */
-          document.documentElement.style.overflow = "hidden";
-          setTimeout(() => (document.documentElement.style.overflow = ""), 60);
-        }
-        return pin();
-      }
-    }
-    before = y;
-  };
-
   let wait = 0,
     when = 0;
   const glide = (t) => {
@@ -1113,7 +1126,6 @@
   addEventListener(
     "scroll",
     () => {
-      breathe();
       if (!wait) {
         when = 0;
         wait = requestAnimationFrame(glide);
@@ -1135,7 +1147,7 @@
       top: (e === stage ? 0 : start(e)) + part * (e === stage ? unit : tops.get(e)[1]),
       behavior: "instant",
     });
-    before = shown = scrollY;
+    shown = scrollY;
     onScroll();
   });
   document.fonts?.ready.then(refresh);

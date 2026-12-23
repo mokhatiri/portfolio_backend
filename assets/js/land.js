@@ -180,14 +180,189 @@ const Land = (() => {
     ease = (k) => k * k * (3 - 2 * k),
     clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+  /* The shader above, worked out one pixel at a time in JavaScript. Slower, so it draws fewer pixels while moving. */
+  function flat(g, { NX, NZ, X, Z, h, data, ST, gx, gz, tint }) {
+    const V = NX * NZ,
+      sm = (a, b, v) => {
+        const k = clamp((v - a) / (b - a), 0, 1);
+        return k * k * (3 - 2 * k);
+      },
+      lin = (v) => [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((x) => (x / 255) ** 2.2),
+      N = 1024,
+      rock = new Float32Array(N * 3),
+      sea = new Float32Array(N * 3),
+      tone = new Uint8ClampedArray(4096);
+    /* colour by height, and the curve from light to screen, looked up instead of worked out */
+    const steps = [
+      [0x7d8d50, 0.312, 0.35],
+      [0x4d6b35, 0.42, 0.52],
+      [0x8b7058, 0.56, 0.66],
+      [0x6a6668, 0.7, 0.78],
+      [0xf3ebe2, 0.84, 0.92],
+    ];
+    for (let i = 0; i < N; i++) {
+      const y = i / (N - 1);
+      let b = lin(0xd8c08a);
+      for (const [c, from, to] of steps) b = b.map((v, k) => mix(v, lin(c)[k], sm(from, to, y)));
+      const q = (SEA - y) / 0.2;
+      for (let k = 0; k < 3; k++) {
+        rock[i * 3 + k] = b[k];
+        sea[i * 3 + k] = mix(tint.shallow[k], tint.deep[k], sm(0, 0.75, q));
+      }
+    }
+    for (let i = 0; i < 4096; i++) {
+      const v = i / 1024;
+      tone[i] = 255 * (v / (1 + v * 0.18)) ** (1 / 2.2);
+    }
+    const sand = lin(0xe9e0c4),
+      L = [-0.86, 0.5, -0.45].map((v) => v / Math.hypot(0.86, 0.5, 0.45));
+    /* what never changes at each point: direct light, shade, shadow, distance to the edges */
+    const sunny = new Float32Array(V),
+      shade = new Float32Array(V),
+      lit = new Float32Array(V),
+      sideX = new Float32Array(V),
+      back = new Float32Array(V),
+      both = new Float32Array(V);
+    for (let j = 0; j < NZ; j++)
+      for (let i = 0; i < NX; i++) {
+        const p = j * NX + i,
+          a = -data[p * ST + 3] * H,
+          b = -data[p * ST + 4] * H;
+        lit[p] = data[p * ST + 1];
+        sunny[p] = (Math.max(0, a * L[0] + L[1] + b * L[2]) / Math.hypot(a, 1, b)) * lit[p];
+        shade[p] = 1 - clamp(data[p * ST + 2] * 5, -0.25, 0.8);
+        sideX[p] = 1 - sm(X * 0.86, X, Math.abs(gx(i)));
+        back[p] = sm(-Z, -Z * 0.86, gz(j));
+        both[p] = 1 - sm(Z * 0.86, Z, Math.abs(gz(j)));
+      }
+    const px = new Float32Array(V),
+      py = new Float32Array(V),
+      pw = new Float32Array(V),
+      fog = new Float32Array(V),
+      see = new Float32Array(V),
+      wet = new Float32Array(V);
+    let W = 0,
+      HH = 0,
+      img,
+      out,
+      deep;
+    return ({ m, eye, c, n, radius, neg }) => {
+      const cv = g.canvas;
+      if (cv.width !== W || cv.height !== HH || !img) {
+        W = cv.width;
+        HH = cv.height;
+        img = g.createImageData(W, HH);
+        out = img.data;
+        deep = new Float32Array(W * HH);
+      }
+      out.fill(0);
+      deep.fill(0);
+      const d = W / cv.clientWidth,
+        ir = (radius * d) ** 2,
+        step = W * HH < 45e4 ? 2 : 1;
+      for (let j = 0; j < NZ; j += step)
+        for (let i = 0; i < NX; i += step) {
+          const p = j * NX + i,
+            x = gx(i),
+            z = gz(j),
+            y = Math.max(h[p], SEA) * H,
+            w = m[3] * x + m[7] * y + m[11] * z + m[15],
+            r = Math.hypot(x - eye[0], y - eye[1], z - eye[2]);
+          pw[p] = w > 0.05 ? 1 / w : 0;
+          px[p] = (((m[0] * x + m[4] * y + m[8] * z + m[12]) / w + 1) / 2) * W;
+          py[p] = ((1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) / 2) * HH;
+          fog[p] = sm(1.5, 3.6, r) * 0.75 * (1 - c);
+          see[p] = sideX[p] * mix(back[p], both[p], c);
+          wet[p] = see[p] * (1 - n * sm(0.9, 2.1, r));
+        }
+      const { sun, amb, haze, shallow } = tint;
+      const triangle = (a, b, e) => {
+        if (!pw[a] || !pw[b] || !pw[e]) return;
+        const ax = px[a],
+          ay = py[a],
+          bx = px[b],
+          by = py[b],
+          ex = px[e],
+          ey = py[e],
+          x0 = Math.max(0, Math.ceil(Math.min(ax, bx, ex) - 0.5)),
+          x1 = Math.min(W - 1, Math.floor(Math.max(ax, bx, ex) - 0.5)),
+          y0 = Math.max(0, Math.ceil(Math.min(ay, by, ey) - 0.5)),
+          y1 = Math.min(HH - 1, Math.floor(Math.max(ay, by, ey) - 0.5));
+        if (x0 > x1 || y0 > y1) return;
+        const area = (bx - ax) * (ey - ay) - (ex - ax) * (by - ay);
+        if (!area) return;
+        const s = 1 / area,
+          /* how fast the height changes from one pixel to the next: keeps the contour lines even */
+          hx = ((h[b] - h[a]) * (ey - ay) - (h[e] - h[a]) * (by - ay)) * s,
+          hy = ((h[e] - h[a]) * (bx - ax) - (h[b] - h[a]) * (ex - ax)) * s,
+          fh = Math.abs(hx) + Math.abs(hy) + 1e-5,
+          f = fh / 0.05,
+          soft = 1 - sm(0.25, 0.7, f);
+        for (let y = y0; y <= y1; y++)
+          for (let x = x0; x <= x1; x++) {
+            const X0 = x + 0.5,
+              Y0 = y + 0.5,
+              v = ((X0 - ax) * (ey - ay) - (ex - ax) * (Y0 - ay)) * s,
+              w = ((bx - ax) * (Y0 - ay) - (X0 - ax) * (by - ay)) * s,
+              u = 1 - v - w;
+            if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
+            const o = y * W + x,
+              near = u * pw[a] + v * pw[b] + w * pw[e];
+            if (near <= deep[o]) continue;
+            deep[o] = near;
+            const t = u * h[a] + v * h[b] + w * h[e],
+              under = t < SEA,
+              k = o * 4,
+              cut = t / 0.05,
+              part = cut - Math.floor(cut),
+              edge = Math.min(part, 1 - part) / f,
+              S = u * sunny[a] + v * sunny[b] + w * sunny[e];
+            if ((X0 - W / 2) ** 2 + (Y0 - HH / 2) ** 2 < ir) {
+              const line = (1 - sm(d * 0.55, d * 1.25, edge)) * (1 - sm(0.4, 0.9, f));
+              let ink;
+              if (under) ink = line * 0.28;
+              else {
+                const dark = clamp(0.88 - S * 1.25, 0, 1),
+                  r = (X0 + HH - Y0) / (5 * d),
+                  hatch = Math.abs(r - Math.floor(r) - 0.5) * 2;
+                ink = dark < 0.08 ? line : Math.max(line, (1 - sm(dark * 0.62 - 0.12, dark * 0.62 + 0.12, hatch)) * 0.8);
+              }
+              ink = Math.max(ink, 1 - sm(d * 0.9, d * 1.8, Math.abs(t - SEA) / fh));
+              ink *= 1 - (u * fog[a] + v * fog[b] + w * fog[e]);
+              if (under) ink *= u * see[a] + v * see[b] + w * see[e];
+              out[k] = out[k + 1] = out[k + 2] = 255 * (neg ? ink : 1 - ink);
+              out[k + 3] = 255;
+              continue;
+            }
+            const line = (1 - sm(0, 1.3, edge)) * soft,
+              q = ((clamp(t, 0, 1) * (N - 1)) | 0) * 3,
+              D = u * shade[a] + v * shade[b] + w * shade[e],
+              F = u * fog[a] + v * fog[b] + w * fog[e],
+              K = under ? 0.45 + 0.55 * (u * lit[a] + v * lit[b] + w * lit[e]) : 1 - 0.32 * line,
+              foam = under ? 0.55 * (1 - sm(0, 0.03, (SEA - t) / 0.2)) : 0;
+            for (let i = 0; i < 3; i++) {
+              let col = under
+                ? mix(sea[q + i] * K + line * shallow[i] * 0.3 * c, sand[i], foam)
+                : rock[q + i] * (sun[i] * S + amb[i] * D) * K;
+              col += (haze[i] - col) * F;
+              out[k + i] = tone[Math.min(4095, (col * 1024) | 0)];
+            }
+            out[k + 3] = 255 * (under ? u * wet[a] + v * wet[b] + w * wet[e] : u * see[a] + v * see[b] + w * see[e]);
+          }
+      };
+      for (let j = 0; j + step < NZ; j += step)
+        for (let i = 0; i + step < NX; i += step) {
+          const a = j * NX + i,
+            b = a + step * NX;
+          triangle(a, b, a + step);
+          triangle(a + step, b, b + step);
+        }
+      g.putImageData(img, 0, 0);
+    };
+  }
+
   function start({ canvas, overlay, labels: box, projects, fields, onPick, onView }) {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const gl = canvas.getContext("webgl2", {
-      alpha: true,
-      antialias: (devicePixelRatio || 1) < 1.5,
-      powerPreference: "high-performance",
-    });
-    if (!gl) return null;
     const phone = innerWidth < 760 && innerHeight > 480,
       slim = phone || innerWidth < innerHeight * 0.8,
       X = slim ? 0.86 : 1.75,
@@ -270,55 +445,109 @@ const Land = (() => {
       return mix(mix(top(i, j), top(i + 1, j), a), mix(top(i, j + 1), top(i + 1, j + 1), a), b) * H;
     };
 
-    /* GL */
-    const program = (vs, fs) => {
-      const p = gl.createProgram();
-      [
-        [gl.VERTEX_SHADER, vs],
-        [gl.FRAGMENT_SHADER, fs],
-      ].forEach(([t, s]) => {
-        const x = gl.createShader(t);
-        gl.shaderSource(x, s);
-        gl.compileShader(x);
-        if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x));
-        gl.attachShader(p, x);
-      });
-      gl.linkProgram(p);
-      const u = {};
-      return { p, u: (n) => (u[n] ??= gl.getUniformLocation(p, n)) };
+    const hex = (v) => [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((x) => (x / 255) ** 2.2);
+    const tint = {
+      deep: hex(0x22396a),
+      shallow: hex(0x5b93b5),
+      haze: hex(0xb9728a),
+      sun: [1.7, 1.32, 1],
+      amb: [0.24, 0.3, 0.42],
     };
-    const land = program(VS, FS);
-    const grid = new Float32Array(V * 2),
-      idx = new Uint32Array((NX - 1) * (NZ - 1) * 6);
-    for (let i = 0; i < V; i++) {
-      grid[i * 2] = gx(i % NX);
-      grid[i * 2 + 1] = gz((i / NX) | 0);
-    }
-    let q = 0;
-    for (let j = 0; j < NZ - 1; j++)
-      for (let i = 0; i < NX - 1; i++) {
-        const a = j * NX + i;
-        idx.set([a, a + NX, a + 1, a + 1, a + NX, a + NX + 1], q);
-        q += 6;
+    /* two ways to paint the same land: the graphics card, or plain JavaScript where there is no 3D */
+    const withCard = (gl) => {
+      const program = (vs, fs) => {
+        const p = gl.createProgram();
+        [
+          [gl.VERTEX_SHADER, vs],
+          [gl.FRAGMENT_SHADER, fs],
+        ].forEach(([t, s]) => {
+          const x = gl.createShader(t);
+          gl.shaderSource(x, s);
+          gl.compileShader(x);
+          gl.attachShader(p, x);
+        });
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+        const u = {};
+        return { p, u: (n) => (u[n] ??= gl.getUniformLocation(p, n)) };
+      };
+      const land = program(VS, FS);
+      if (!land) return null;
+      const grid = new Float32Array(V * 2),
+        idx = new Uint32Array((NX - 1) * (NZ - 1) * 6);
+      for (let i = 0; i < V; i++) {
+        grid[i * 2] = gx(i % NX);
+        grid[i * 2 + 1] = gz((i / NX) | 0);
       }
-    const buf = (d, t, m) => {
-      const b = gl.createBuffer();
-      gl.bindBuffer(t, b);
-      gl.bufferData(t, d, m);
-      return b;
+      let q = 0;
+      for (let j = 0; j < NZ - 1; j++)
+        for (let i = 0; i < NX - 1; i++) {
+          const a = j * NX + i;
+          idx.set([a, a + NX, a + 1, a + 1, a + NX, a + NX + 1], q);
+          q += 6;
+        }
+      const buf = (d, t, m) => {
+        const b = gl.createBuffer();
+        gl.bindBuffer(t, b);
+        gl.bufferData(t, d, m);
+        return b;
+      };
+      const attr = (l, n, s, o) => {
+        gl.enableVertexAttribArray(l);
+        gl.vertexAttribPointer(l, n, gl.FLOAT, false, s, o);
+      };
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      buf(grid, gl.ARRAY_BUFFER, gl.STATIC_DRAW);
+      attr(0, 2, 0, 0);
+      buf(data, gl.ARRAY_BUFFER, gl.STATIC_DRAW);
+      attr(1, 3, 20, 0);
+      attr(2, 2, 20, 12);
+      buf(idx, gl.ELEMENT_ARRAY_BUFFER, gl.STATIC_DRAW);
+      return (v) => {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.useProgram(land.p);
+        gl.uniformMatrix4fv(land.u("m"), false, v.m);
+        gl.uniform1f(land.u("t"), v.now / 1000);
+        gl.uniform1f(land.u("c"), v.c);
+        gl.uniform3fv(land.u("eye"), v.eye);
+        gl.uniform2f(land.u("ext"), X, Z);
+        for (const k of ["deep", "shallow", "haze", "sun", "amb"]) gl.uniform3fv(land.u(k), tint[k]);
+        gl.uniform1f(land.u("nr"), v.n);
+        const d = canvas.width / canvas.clientWidth;
+        gl.uniform1f(land.u("ir"), v.radius * d);
+        gl.uniform1f(land.u("neg"), v.neg);
+        gl.uniform1f(land.u("px"), d);
+        gl.uniform2f(land.u("res"), canvas.width, canvas.height);
+        gl.bindVertexArray(vao);
+        gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
+      };
     };
-    const attr = (l, n, s, o) => {
-      gl.enableVertexAttribArray(l);
-      gl.vertexAttribPointer(l, n, gl.FLOAT, false, s, o);
+    const withoutCard = (g) => flat(g, { NX, NZ, X, Z, h, data, ST, gx, gz, tint });
+    let painter = null,
+      plain = false;
+    const goPlain = () => {
+      const fresh = canvas.cloneNode();
+      canvas.replaceWith(fresh);
+      canvas = fresh;
+      plain = true;
+      painter = withoutCard(canvas.getContext("2d", { willReadFrequently: true }));
     };
-    const vao = gl.createVertexArray();
-    gl.bindVertexArray(vao);
-    buf(grid, gl.ARRAY_BUFFER, gl.STATIC_DRAW);
-    attr(0, 2, 0, 0);
-    buf(data, gl.ARRAY_BUFFER, gl.STATIC_DRAW);
-    attr(1, 3, 20, 0);
-    attr(2, 2, 20, 12);
-    buf(idx, gl.ELEMENT_ARRAY_BUFFER, gl.STATIC_DRAW);
+    const begin = () => {
+      const gl = canvas.getContext("webgl2", {
+        alpha: true,
+        antialias: (devicePixelRatio || 1) < 1.5,
+        powerPreference: "high-performance",
+        /* a computer that only pretends to have a graphics card is faster without it */
+        failIfMajorPerformanceCaveat: true,
+      });
+      painter = gl && !gl.isContextLost() ? withCard(gl) : null;
+      if (!painter) goPlain();
+    };
     const P = slim ? 10 : 16,
       TR = 5;
 
@@ -438,10 +667,12 @@ const Land = (() => {
     const focus = () => (chosen >= 0 ? chosen : want.stop);
     const ctx = overlay.getContext("2d");
     /* label widths are read once, because reading them while moving labels forces a new layout every time */
-    let widths = [],
+    let tall = 30,
+      widths = [],
       nameWidths = [];
     const measure = () => {
       widths = tags.map((t) => t.lastChild.offsetWidth);
+      tall = tags[0].lastChild.offsetHeight || 30;
       nameWidths = names.map((d) => d.e.offsetWidth);
     };
     document.fonts?.ready.then(() => {
@@ -449,8 +680,10 @@ const Land = (() => {
       redraw = true;
     });
     const size = () => {
-      const r = canvas.getBoundingClientRect(),
-        d = Math.min(devicePixelRatio || 1, r.width > 1500 ? 1.25 : 1.5) * quality;
+      const r = overlay.getBoundingClientRect(),
+        d = plain
+          ? Math.min(1, Math.sqrt(8e5 / (r.width * r.height))) * quality
+          : Math.min(devicePixelRatio || 1, r.width > 1500 ? 1.25 : 1.5) * quality;
       W = r.width;
       HH = r.height;
       canvas.width = Math.round(W * d);
@@ -472,14 +705,6 @@ const Land = (() => {
       { passive: true },
     );
 
-    const hex = (v) => [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((x) => (x / 255) ** 2.2);
-    const tint = {
-      deep: hex(0x22396a),
-      shallow: hex(0x5b93b5),
-      haze: hex(0xb9728a),
-      sun: [1.7, 1.32, 1],
-      amb: [0.24, 0.3, 0.42],
-    };
     const HOT = getComputedStyle(document.documentElement).getPropertyValue("--hot").trim();
 
     let snap = false,
@@ -548,7 +773,7 @@ const Land = (() => {
       const fov = ((slim ? 50 : 40) * Math.PI) / 180,
         tan = Math.tan(fov / 2),
         asp = W / HH;
-      const swing = still ? 0 : Math.sin(sway * 0.00006) * 0.12 + look * 0.22;
+      const swing = still || plain ? 0 : Math.sin(sway * 0.00006) * 0.12 + look * 0.22;
       const far = Math.max((Z * (slim ? 1.13 : 1.16)) / tan, (X * 1.02) / (tan * asp));
       const low = slim
         ? [swing * 1.4 + live.pan * 0.4, live.lift, Z + 0.42]
@@ -616,7 +841,7 @@ const Land = (() => {
       );
 
       /* the land is drawn only when the camera moves; once it rests it is drawn one last time at full sharpness */
-      const moving = m.some((v, i) => Math.abs(v - old[i]) > 1e-5);
+      const moving = m.some((v, i) => Math.abs(v - old[i]) > (plain ? 1e-3 : 1e-5));
       if (moving) {
         old = m;
         moved = now;
@@ -625,26 +850,7 @@ const Land = (() => {
       const scene = moving || redraw;
       redraw = false;
       if (scene) {
-        gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        gl.enable(gl.DEPTH_TEST);
-        gl.disable(gl.BLEND);
-        gl.useProgram(land.p);
-        gl.uniformMatrix4fv(land.u("m"), false, m);
-        gl.uniform1f(land.u("t"), now / 1000);
-        gl.uniform1f(land.u("c"), up);
-        gl.uniform3fv(land.u("eye"), eye);
-        gl.uniform2f(land.u("ext"), X, Z);
-        for (const k of ["deep", "shallow", "haze", "sun", "amb"]) gl.uniform3fv(land.u(k), tint[k]);
-        gl.uniform1f(land.u("nr"), n);
-        const d = canvas.width / W;
-        gl.uniform1f(land.u("ir"), radius * d);
-        gl.uniform1f(land.u("neg"), want.neg);
-        gl.uniform1f(land.u("px"), d);
-        gl.uniform2f(land.u("res"), canvas.width, canvas.height);
-        gl.bindVertexArray(vao);
-        gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
+        painter?.({ m, eye, c: up, n, radius, neg: want.neg, now });
       }
 
       if (!still && now - last > 420) {
@@ -756,7 +962,7 @@ const Land = (() => {
           t = tags[i],
           pole = mix(slim ? 30 : 44, 9, c),
           w = widths[i],
-          th = 30;
+          th = tall;
         let show =
           r[2] > 0.1 &&
           r[0] > 4 &&
@@ -833,7 +1039,7 @@ const Land = (() => {
       if (!calm && gap < 400) {
         slow += gap;
         if (++count === 12) {
-          if (slow / 12 > 21 && moveQuality > 0.5) moveQuality *= 0.8;
+          if (slow / 12 > 21 && moveQuality > (plain ? 0.3 : 0.5)) moveQuality *= 0.8;
           slow = count = 0;
         }
       } else slow = count = 0;
@@ -843,12 +1049,33 @@ const Land = (() => {
       if (still) requestAnimationFrame(frame);
       else if (!raf && seen) raf = requestAnimationFrame(loop);
     };
+    begin();
+    if (plain) moveQuality = 0.5;
+    /* a phone can take the graphics card away; wait a moment for it to come back, then do without */
+    let gone = 0;
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      painter = null;
+      gone = setTimeout(() => {
+        goPlain();
+        moveQuality = 0.5;
+        resize = redraw = true;
+        run();
+      }, 1500);
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      clearTimeout(gone);
+      if (plain) return;
+      begin();
+      resize = redraw = true;
+      run();
+    });
     size();
     run();
     new ResizeObserver(() => {
       resize = true;
       run();
-    }).observe(canvas);
+    }).observe(overlay);
     return {
       edges,
       /* rise 0 is the horizon and 1 the map; ink 0 is the sunset and 1 the drawing; neg draws it white on black */

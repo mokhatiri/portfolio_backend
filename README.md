@@ -27,7 +27,7 @@ To add a project, copy an entry in `projects.js` and change it. It gets its own 
 
 ## Good to know
 
-- Without WebGL the page skips the land and starts at the projects. Without JavaScript the text can still be read.
+- Without WebGL2, or if the graphics card gives up during a visit, plain JavaScript draws the same land. Without JavaScript the text can still be read.
 - If the visitor asked their system for less motion, things appear without moving.
 - The font is [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk), under the SIL Open Font License.
 - The formulas use [STIX Two Math](https://github.com/stipub/stixfonts), under the same licence.
