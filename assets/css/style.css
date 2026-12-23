@@ -20,13 +20,13 @@
   --line: #4a3e5a;
   --text: #f7eff3;
   --soft: #c8bacc;
-  --hot: #ffab5e;
-  --onhot: #2a1300;
+  --hot: #c3cdff;
+  --onhot: #14122b;
   --deep: #22396a;
   --shallow: #5b93b5;
   --haze: #b9728a;
   --sea: #1d315b;
-  --sky: #1c1730, #47335e 22%, #9a5478 40%, #ec926b 52%, #573a4a 80%;
+  --sky: #1c1730, #47335e 22%, #7d5b93 40%, #d796b0 52%, #573a4a 80%;
   --pad: max(18px, 4vw);
 }
 * {
@@ -234,8 +234,8 @@ nav a:last-child {
 .sky i::after {
   width: 9vh;
   height: 9vh;
-  background: #fff3d2;
-  box-shadow: 0 0 7vh 1vh #ffe2a0;
+  background: #fff4f2;
+  box-shadow: 0 0 7vh 1vh #f7cdd6;
   opacity: calc(1 - var(--night, 0) * 0.1);
 }
 #world .paper {
@@ -317,7 +317,7 @@ main input {
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px 6vw;
-  padding: 110px var(--pad) 34px;
+  padding: 110px var(--pad) 78px;
   background: linear-gradient(transparent, color-mix(in srgb, var(--page) 86%, transparent) 62%);
 }
 /* the name in letters, until the stars have written it across the sky */
@@ -556,7 +556,7 @@ main input {
   width: clamp(120px, 15vw, 260px);
   height: 44px;
   margin: 0;
-  background: linear-gradient(90deg, #f0b3b4, #64a9de 36%, #ffb765 70%, #a8406c 86%, #17224f) 50% 50%/100% 6px no-repeat;
+  background: linear-gradient(90deg, #f0b3b4, #64a9de 36%, #eaa9bd 70%, #6d5a9b 86%, #17224f) 50% 50%/100% 6px no-repeat;
   cursor: pointer;
 }
 #hour::-webkit-slider-thumb {
@@ -1369,6 +1369,65 @@ main input {
   scale: 2;
 }
 
+/* down without scrolling: an arrow under the opening, then one in the margin that goes from stop to stop */
+.down {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.down svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+}
+.down:hover svg {
+  translate: 0 4px;
+}
+.me .down {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  margin-left: -30px;
+}
+html:not(.calm) .me .down svg {
+  animation: nod 2.2s ease-in-out infinite;
+}
+@keyframes nod {
+  50% {
+    transform: translateY(7px);
+  }
+}
+#next {
+  position: fixed;
+  z-index: 15;
+  right: calc((var(--pad) - min(44px, var(--pad))) / 2);
+  bottom: 26px;
+  width: min(44px, var(--pad));
+  height: 44px;
+  color: #fff;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s;
+}
+/* above the row of skills on the map */
+#next.full:not(.light) {
+  bottom: 78px;
+}
+#next.light {
+  color: #000;
+}
+#next.on {
+  opacity: 1;
+  visibility: visible;
+}
+
 /* 4: the word pays less */
 .squeeze {
   position: relative;
@@ -1869,7 +1928,7 @@ main input {
     flex-direction: column;
     align-items: flex-start;
     gap: 16px;
-    padding: 90px var(--pad) 22px;
+    padding: 90px var(--pad) 70px;
   }
   .go {
     margin-top: 14px;
@@ -2030,6 +2089,20 @@ main input {
   #ticks {
     display: none;
   }
+  #next {
+    right: 8px;
+    bottom: 14px;
+    width: 48px;
+    height: 48px;
+  }
+  .part .list {
+    padding-right: 44px;
+  }
+  /* where the page is full of text or buttons, a finger scrolls well enough */
+  #next.full {
+    opacity: 0;
+    visibility: hidden;
+  }
   .squeeze > * {
     font-size: 21vw;
   }
@@ -2099,6 +2172,9 @@ main input {
 @media (max-height: 480px) and (min-width: 560px) {
   .me {
     padding: 50px var(--pad) 12px;
+  }
+  .me .down {
+    display: none;
   }
   .me .role {
     font-size: 16px;

@@ -97,7 +97,8 @@
     layer(me, 1);
   }
   const ticks = $("#ticks"),
-    here0 = $("#here");
+    here0 = $("#here"),
+    next = $("#next");
 
   /* sizes are read once per resize, so scrolling never forces a layout */
   const scenes = $$(".scene"),
@@ -112,6 +113,7 @@
     tops = new Map();
   const small = () => innerWidth < 760 && innerHeight > 480;
   let unit = 1,
+    most = 0,
     vh = 1,
     vw = 1;
   const measure = () => {
@@ -123,6 +125,7 @@
     for (const e of [...scenes, about, path, index, contact, ...$$(".t")])
       tops.set(e, [e.getBoundingClientRect().top + scrollY, e.offsetHeight]);
     track.span = track.scrollWidth - vw;
+    most = document.documentElement.scrollHeight - vh;
     const pad = years[0].offsetLeft;
     years.forEach((y) => (y.at = Math.min(y.offsetLeft - pad, track.span)));
   };
@@ -244,6 +247,10 @@
     ticks.classList.toggle("on", inWork);
     here0.classList.toggle("on", inWork);
     here0.classList.toggle("light", nav.classList.contains("light"));
+    /* the arrow in the margin starts where the one under the opening has gone */
+    next.classList.toggle("on", s > (vh <= 480 ? -1 : 1.2) && y < Math.min(end + vh * 0.35, most - 8));
+    next.classList.toggle("light", here === about || here === index || paper(vh - 48));
+    next.classList.toggle("full", here === about || here === index || (!!land && s < 3.6));
     if (inWork) mark(scenes.findLast((e) => (y - start(e)) / unit > COME * 0.5) || scenes[0]);
     if (Math.abs(y - seenY) > 6) {
       nav.classList.toggle(
@@ -1191,6 +1198,30 @@
     const y = goal(a.getAttribute("href"));
     scrollTo({ top: y, behavior: Math.abs(y - scrollY) > vh * 4 || still ? "instant" : "smooth" });
   });
+  /* the arrows: from the opening to the map, scene by scene, year by year, and a screen at a time through the
+     long pages. A second press goes on from where the first one was heading */
+  const heading = { y: 0, at: -1e9 };
+  $$(".down").forEach(
+    (b) =>
+      (b.onclick = () => {
+        measure();
+        const now = performance.now(),
+          y = now - heading.at < 1100 ? Math.max(heading.y, scrollY) : scrollY,
+          stops = [
+            ...(land ? [unit * 2.1] : []),
+            ...scenes.map((e) => start(e) + unit * 1.6),
+            start(about),
+            ...years.map((_, k) => start(path) + (tops.get(path)[1] - vh) * Math.min(1, (k + 0.2) / PATH)),
+            start(index),
+            start(contact) + vh * 0.5,
+          ],
+          stop = stops.find((v) => v > y + 24) ?? most,
+          long = [about, index].some((e) => y > start(e) - 24 && y < start(e) + tops.get(e)[1] - vh * 1.05);
+        heading.y = Math.min(most, long ? Math.min(stop, y + vh * 0.8) : stop);
+        heading.at = now;
+        scrollTo({ top: heading.y, behavior: still ? "instant" : "smooth" });
+      }),
+  );
   ticks.innerHTML = scenes
     .map((s) => {
       const part = parts.indexOf(s),

@@ -139,8 +139,8 @@ const Paint = (() => {
     /* inside the ink there is no sky, only paper: the page behind shows through */
     if(inked()) discard;
     vec3 q=normalize(d), v=heaven(q,1.); float mu=dot(q,disc);
-    /* white by day, amber as it sets, and the moon at night */
-    v+=mix(sun*5.,mix(vec3(3.4,1.5,.62),sun*2.2,smoothstep(.75,1.,night)),smoothstep(0.,.5,night))*smoothstep(.99966,.99978,mu);
+    /* white by day, rose as it sets, and the moon at night */
+    v+=mix(sun*5.,mix(vec3(3.3,2.2,2.25),sun*2.2,smoothstep(.75,1.,night)),smoothstep(0.,.5,night))*smoothstep(.99966,.99978,mu);
     if(night>.01){ vec2 p=q.xz/(q.y+.25)*63.; vec2 id=floor(p); float h=fract(sin(dot(id,vec2(12.98,78.2)))*43758.5); v+=vec3(.9,.95,1.)*step(.965,h)*smoothstep(.16,.0,length(fract(p)-.5))*night*smoothstep(.0,.2,q.y)*(h-.96)*40.; }
     o=vec4(tone(v)+dither(),1.);
   }`;
@@ -162,7 +162,7 @@ const Paint = (() => {
   const BOAT_FS = HEAD + `
   in vec3 q; flat in float k; out vec4 o;
   void main(){ if(inked()){ if(k>2.5) discard; o=vec4(vec3(neg),1.); return; } if(k>2.5){ float e=1.-abs(q.x)/max(.05+.34*(-q.z)*.35,.01), l=clamp(1.+q.z/5.2,0.,1.); o=vec4(tone(sun*.5+amb*1.6),smoothstep(0.,.5,e)*l*l*.42); return; }
-    vec3 s=k<.5?C(0x5a3526):k<1.5?C(0xfff1dd):C(0xf3d9b8); o=vec4(tone(s*(sun*(k<.5?.35:.62)+amb*.9)+(k<.5?vec3(0.):vec3(1.,.72,.38)*night*.35)),1.); }`;
+    vec3 s=k<.5?C(0x5a3526):k<1.5?C(0xfff1dd):C(0xf3d9b8); o=vec4(tone(s*(sun*(k<.5?.35:.62)+amb*.9)+(k<.5?vec3(0.):vec3(1.,.86,.72)*night*.35)),1.); }`;
   const BIRD_VS = VERT + `
   layout(location=0) in vec3 p; layout(location=1) in vec4 a; uniform float t;
   void main(){ float h=t*.10*(a.w>.5?1.:-1.)+a.z, f=sin(t*9.+a.z*60.)*.55+.18; float R=.16+.10*fract(a.w*7.3);
@@ -174,7 +174,7 @@ const Paint = (() => {
   layout(location=0) in vec4 a; uniform float px; uniform vec2 res; out float k;
   void main(){ float g=lift(at(a.xz)); gl_Position=m*vec4(a.x,sunk(a.y,g),a.z,1.); k=a.w*step(.5,g); gl_PointSize=clamp(res.y*.030*a.w/gl_Position.w,2.5*px,26.*px); }`;
   const LAMP_FS = HEAD + `
-  in float k; out vec4 o; void main(){ if(inked()) discard; float r=length(gl_PointCoord-.5)*2.; float g=pow(max(0.,1.-r),2.6)*.55+smoothstep(.22,.08,r); o=vec4(vec3(1.,.70,.34)*g*night*(.75+.25*k),0.); }`;
+  in float k; out vec4 o; void main(){ if(inked()) discard; float r=length(gl_PointCoord-.5)*2.; float g=pow(max(0.,1.-r),2.6)*.55+smoothstep(.22,.08,r); o=vec4(vec3(1.,.86,.70)*g*night*(.75+.25*k),0.); }`;
   /* pictures that repeat without a seam: cloudy noise, and a sea of many small waves */
   function grain() {
     const N = 256,
