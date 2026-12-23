@@ -714,7 +714,6 @@ const Land = (() => {
       before = 0,
       slow = 0,
       count = 0,
-      tired = 0,
       resize = false,
       redraw = true,
       moved = 0,
@@ -1041,12 +1040,6 @@ const Land = (() => {
         slow += gap;
         if (++count === 12) {
           if (slow / 12 > 21 && moveQuality > (plain ? 0.3 : 0.5)) moveQuality *= 0.8;
-          else if (slow / 12 > 30 && !plain && ++tired === 2) {
-            /* a graphics card this slow is no help */
-            goPlain();
-            moveQuality = 0.5;
-            resize = redraw = true;
-          }
           slow = count = 0;
         }
       } else slow = count = 0;

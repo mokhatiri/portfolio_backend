@@ -768,7 +768,7 @@ main input {
   background: none;
   color: inherit;
   text-align: left;
-  font-size: 16px;
+  font-size: max(16px, 0.85vw);
   font-weight: 680;
   transition:
     background 0.2s,
@@ -1870,6 +1870,9 @@ main input {
     grid-template-columns: 8.9em minmax(0, 1fr);
     font-size: 12px;
     padding: 0 8px;
+  }
+  .glass math {
+    font-size: 9.6px;
   }
   .glass code {
     font-size: 9px;
