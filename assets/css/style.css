@@ -175,12 +175,64 @@ nav a:last-child {
 #world > * {
   position: absolute;
 }
+/* the sky hangs from the horizon, wherever the camera puts it */
 #world .sky {
-  background: linear-gradient(var(--sky));
+  height: 150vh;
+  top: -147vh;
+  bottom: auto;
+  overflow: hidden;
+  background: linear-gradient(var(--s0) 58%, var(--s1) 77%, var(--s2) 90%, var(--s3) 97.8%);
+}
+.sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--night, 0);
+  background-image:
+    radial-gradient(1.6px 1.6px at 40px 60px, #fff, transparent), radial-gradient(1.2px 1.2px at 130px 20px, #dfe6ff, transparent),
+    radial-gradient(1px 1px at 90px 130px, #fff, transparent), radial-gradient(1.4px 1.4px at 190px 100px, #ffeccd, transparent),
+    radial-gradient(1px 1px at 20px 170px, #fff, transparent), radial-gradient(1.2px 1.2px at 230px 180px, #dfe6ff, transparent);
+  background-size: 260px 210px, 310px 250px, 190px 230px, 370px 290px, 230px 270px, 410px 330px;
+}
+/* the sun, and its glow over the horizon */
+.sky i {
+  position: absolute;
+  left: 0;
+  top: 147vh;
+  width: 0;
+  height: 0;
+}
+.sky i::before,
+.sky i::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+.sky i::before {
+  width: 130vh;
+  height: 64vh;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--s3) 82%, transparent),
+    color-mix(in srgb, var(--s2) 38%, transparent) 48%,
+    transparent
+  );
+}
+.sky i::after {
+  width: 9vh;
+  height: 9vh;
+  background: #fff3d2;
+  box-shadow: 0 0 7vh 1vh #ffe2a0;
+  opacity: calc(1 - var(--night, 0) * 0.1);
 }
 #world .paper {
   background: #fff;
   clip-path: circle(0);
+}
+#world .paper.holed {
+  -webkit-mask: var(--lens);
+  mask: var(--lens);
 }
 #world.neg .paper {
   background: #000;
@@ -221,6 +273,29 @@ main input {
   font-weight: 760;
   color: #ffe9d6;
   will-change: transform;
+}
+/* the name of an island, standing behind its mountains */
+#world .title {
+  inset: max(9vh, 58px) 0 auto;
+  height: auto;
+  padding: 0 var(--pad);
+  text-align: center;
+  white-space: nowrap;
+  font-size: min(calc(172vw / var(--len, 10)), 31vh);
+  line-height: 1;
+  letter-spacing: -0.055em;
+  font-weight: 800;
+  color: #000;
+  visibility: hidden;
+  overflow: hidden;
+  padding-bottom: 0.2em;
+}
+#world.neg .title {
+  color: #fff;
+}
+.title span {
+  display: inline-block;
+  translate: 0 calc(var(--up, 0) * 1.25%);
 }
 .unseen {
   position: absolute;
@@ -263,6 +338,9 @@ main input {
   font-weight: inherit;
   color: var(--hot);
 }
+.me .go span {
+  white-space: pre;
+}
 .me .go {
   flex: none;
   margin: 0;
@@ -274,7 +352,7 @@ main input {
   margin-top: 22px;
 }
 #tags button,
-#tags em {
+#tags a {
   position: absolute;
   left: 0;
   top: 0;
@@ -330,14 +408,18 @@ main input {
 #tags .on i {
   background: var(--hot);
 }
-#tags em {
+#tags a {
   font-style: normal;
   font-size: clamp(16px, 1.9vw, 29px);
   font-weight: 540;
-  color: #e2f3f0;
+  color: #fff;
   white-space: nowrap;
-  pointer-events: none;
+  text-decoration: none;
   text-shadow: 0 1px 6px #0b2530;
+}
+#tags a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 #tags.ink button span,
 #tags.ink .on span {
@@ -361,6 +443,64 @@ main input {
 #tags.ink i {
   background: #000;
 }
+.neg #tags.ink button span {
+  background: #fff;
+  color: #000;
+}
+.neg #tags.ink i {
+  background: #fff;
+}
+/* the land can be turned by hand */
+#world {
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#world.held {
+  cursor: grabbing;
+}
+#world.held #tags * {
+  pointer-events: none;
+}
+#peek {
+  position: fixed;
+  z-index: 12;
+  left: 0;
+  top: 0;
+  width: 340px;
+  padding: 14px 16px 15px;
+  background: var(--page);
+  color: var(--text);
+  font-size: 15.5px;
+  line-height: 1.42;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+#peek.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.16s 0.12s;
+}
+#peek b {
+  display: block;
+  font-size: 34px;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  font-weight: 760;
+  color: var(--hot);
+}
+#peek span {
+  display: block;
+  margin-bottom: 9px;
+  font-weight: 620;
+}
+@media (hover: none) {
+  #peek {
+    display: none;
+  }
+}
 .foot {
   position: absolute;
   inset: auto 0 0;
@@ -368,10 +508,67 @@ main input {
   background: linear-gradient(transparent, var(--sea) 55%);
   visibility: hidden;
 }
-.foot p {
-  padding: 0 var(--pad) 10px;
+.hints {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 5vw;
+  padding: 0 var(--pad) 12px;
+}
+.hints p {
   font-weight: 560;
-  text-shadow: 0 1px 6px #0b1530;
+  text-wrap: pretty;
+}
+.tune {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  font-weight: 560;
+}
+.tune label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tune .flip {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.flip {
+  white-space: nowrap;
+}
+/* the sun on its way from dawn to night */
+#hour {
+  appearance: none;
+  -webkit-appearance: none;
+  width: clamp(120px, 15vw, 260px);
+  height: 44px;
+  margin: 0;
+  background: linear-gradient(90deg, #f0b3b4, #64a9de 36%, #ffb765 70%, #a8406c 86%, #17224f) 50% 50%/100% 6px no-repeat;
+  cursor: pointer;
+}
+#hour::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff3d2;
+  box-shadow: 0 0 14px 2px #ffcf7a;
+}
+#hour::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff3d2;
+  box-shadow: 0 0 14px 2px #ffcf7a;
 }
 .after {
   position: absolute;
@@ -622,7 +819,85 @@ main input {
   opacity: var(--map, 1);
 }
 #tags {
-  opacity: calc(var(--map, 1) * var(--named, 1));
+  opacity: var(--named, 1);
+}
+/* a part opens on its island: the land shows through */
+.part > div {
+  background: none;
+}
+.scene.part.live > div {
+  pointer-events: none;
+}
+.part .low {
+  margin-top: auto;
+}
+.part .plain {
+  flex: none;
+  max-width: 24em;
+  font-size: clamp(19px, 1.7vw, 28px);
+  line-height: 1.32;
+  font-weight: 620;
+  text-wrap: balance;
+}
+.part .list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 22px;
+  max-width: 38em;
+}
+.part .plain,
+.part .list .link {
+  background-color: var(--page);
+  box-shadow: 0 0 0 7px var(--page);
+}
+#here {
+  position: fixed;
+  z-index: 19;
+  left: var(--pad);
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  font-weight: 640;
+  font-size: max(16px, 0.8vw);
+  text-decoration: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s;
+}
+#here.light {
+  color: #000;
+}
+#here.on {
+  opacity: 1;
+  visibility: visible;
+}
+#here canvas {
+  height: 38px;
+  width: auto;
+}
+#here:hover span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+#ball-plate canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#ball-plate .bang {
+  font-size: min(17vw, 31vh);
+}
+#ball-plate .low > * {
+  position: relative;
+}
+#ball-plate > div {
+  clip-path: circle(calc(var(--r) * 90vmax) at 69% 42%);
 }
 .scene.live > div {
   pointer-events: auto;
@@ -930,24 +1205,24 @@ main input {
   min-height: 64px;
   padding: 0 34px;
   border: 0;
-  background: #fff;
-  color: #000;
+  background: var(--text);
+  color: var(--page);
   font-size: 24px;
   font-weight: 760;
 }
 .ask .go button + button {
-  background: #000;
-  color: #fff;
-  box-shadow: inset 0 0 0 2px #fff;
+  background: var(--page);
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--text);
 }
 .ask .go button:hover {
-  background: #000;
-  color: #fff;
-  box-shadow: inset 0 0 0 2px #fff;
+  background: var(--page);
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--text);
 }
 .ask .go button + button:hover {
-  background: #fff;
-  color: #000;
+  background: var(--text);
+  color: var(--page);
 }
 .did {
   display: flex;
@@ -956,23 +1231,23 @@ main input {
 .did li {
   flex: 1;
   padding-top: 9px;
-  border-top: 6px solid #555;
-  color: #c4c4c4;
+  border-top: 6px solid var(--line);
+  color: var(--soft);
   font-weight: 620;
   font-size: 16px;
   line-height: 1.25;
 }
 .did .yes {
-  border-color: #fff;
-  color: #fff;
+  border-color: var(--text);
+  color: var(--text);
 }
 .did .no {
   border-top-style: dotted;
-  border-color: #fff;
-  color: #fff;
+  border-color: var(--text);
+  color: var(--text);
 }
 .did .now {
-  color: #fff;
+  color: var(--text);
 }
 
 /* two pages, one answer */
@@ -1075,6 +1350,13 @@ main input {
   background: currentColor;
   transition: scale 0.3s;
 }
+#ticks .first:not(:first-child) {
+  margin-top: 14px;
+}
+#ticks .first i {
+  width: 16px;
+  height: 3px;
+}
 #ticks button:hover i {
   scale: 1.6;
 }
@@ -1105,7 +1387,7 @@ main input {
 .squeeze .bar {
   height: clamp(12px, 2.4vh, 26px);
   width: 100%;
-  background: #000;
+  background: var(--text);
   margin-top: 2vh;
   transform: scaleX(var(--s, 1));
 }
@@ -1392,6 +1674,14 @@ main input {
   color: var(--soft);
   opacity: 1;
 }
+.group {
+  margin: 2.2em 0 0.5em;
+  font-size: clamp(20px, 1.7vw, 28px);
+  font-weight: 760;
+}
+.group:first-child {
+  margin-top: 0;
+}
 .row {
   position: relative;
   isolation: isolate;
@@ -1496,6 +1786,18 @@ main input {
   color: #fff;
   box-shadow: inset 0 0 0 2px #fff;
 }
+.credit {
+  position: absolute;
+  right: var(--pad);
+  bottom: 24px;
+  padding: 7px 12px 8px;
+  background: #000;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.credit span {
+  font-weight: 700;
+}
 #contact small {
   margin-top: auto;
   font-size: 17px;
@@ -1581,8 +1883,43 @@ main input {
     font-size: 14px;
     padding: 0 8px;
   }
-  .foot span {
+  .foot .hints span,
+  .tune label {
     display: none;
+  }
+  #here {
+    display: none;
+  }
+  #world .title {
+    text-align: left;
+    white-space: normal;
+    font-size: min(calc(162vw / var(--len, 8)), 13vh);
+    line-height: 0.92;
+    padding: 0 calc(var(--pad) * 0.8) 0.2em;
+  }
+  .part .list {
+    justify-content: flex-start;
+    gap: 0 18px;
+  }
+  .part .list .link {
+    font-size: 16px;
+    min-height: 40px;
+  }
+  .me .go .btn {
+    padding: 0 14px;
+  }
+  .me .go a:first-child span {
+    display: none;
+  }
+  #ball-plate .bang {
+    font-size: 26vw;
+  }
+  .credit {
+    position: static;
+    align-self: flex-start;
+    margin-top: 12px;
+    padding: 4px 0 0;
+    font-size: 15px;
   }
   #sheet {
     inset: 38svh 0 0;
@@ -1770,7 +2107,11 @@ main input {
     flex-wrap: nowrap;
     white-space: nowrap;
   }
-  .foot p {
+  #world .title {
+    top: 44px;
+    font-size: min(calc(172vw / var(--len, 10)), 23vh);
+  }
+  .hints {
     display: none;
   }
   .foot {
@@ -1842,7 +2183,7 @@ main input {
 }
 /* the smallest phones: the island names would run into the menu */
 @media (max-width: 759px) and (max-height: 700px), (max-height: 480px) {
-  #tags em {
+  #tags a {
     display: none;
   }
 }
@@ -1852,7 +2193,15 @@ main input {
     font-size: 15px;
     line-height: 1.45;
   }
-  .foot > p {
+  .me .role {
+    font-size: 16px;
+    gap: 12px;
+  }
+  .me .go .btn {
+    padding: 0 10px;
+    font-size: 14.5px;
+  }
+  .hints {
     display: none;
   }
   #path .year p {
@@ -1872,12 +2221,19 @@ main input {
     padding: 0 8px;
   }
   .glass math {
-    font-size: 9.6px;
+    font-size: 9.2px;
   }
   .glass code {
     font-size: 9px;
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+}
+/* short phones: the mountains carry the names, so the list can go */
+@media (max-width: 759px) and (max-height: 700px), (max-height: 480px) {
+  .part .list,
+  #ticks {
+    display: none;
   }
 }
 /* small phones: only this year's skills, so the line never reaches the text */

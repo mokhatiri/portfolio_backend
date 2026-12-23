@@ -6,8 +6,17 @@
     F = window.FIELDS,
     STATE = { done: "Finished", active: "In progress", planned: "Planned" },
     at = (id) => P.findIndex((p) => p.id === id);
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches,
-    clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
+  /* no movement: asked for by the device, or chosen with the 3D button and remembered */
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches,
+    saved = () => {
+      try {
+        return localStorage.getItem("3d");
+      } catch {
+        return null;
+      }
+    };
+  let still = reduced || saved() === "off";
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
     stage = $("#top"),
     me = $(".me"),
     name = $(".name"),
@@ -16,6 +25,11 @@
     world = $("#world"),
     nav = $("nav"),
     sheet = $("#sheet");
+  const skyBox = $(".sky"),
+    paper = $(".paper"),
+    title = $(".title"),
+    peek = $("#peek"),
+    IDS = ["ai", "systems", "control", "security"];
   const layer = (e, v) => {
     e.style.opacity = v;
     e.style.visibility = v > 0.01 ? "visible" : "hidden";
@@ -27,20 +41,51 @@
     projects: P,
     fields: F,
     onPick: (i) => open(i),
-    onView(up, near, radius) {
-      const ink = clamp(radius / (Math.hypot(innerWidth, innerHeight) * 0.5));
-      $(".sky").style.opacity = 1 - up;
-      $(".paper").style.clipPath = `circle(${radius}px)`;
+    ids: IDS,
+    calm: still,
+    onView(up, near, radius, { hz, sunX, sunY, lens, isle }) {
+      const ink = clamp(radius / (Math.hypot(innerWidth, innerHeight) * 0.5)),
+        neg = world.classList.contains("neg");
+      skyBox.style.transform = `translateY(${hz.toFixed(1)}px)`;
+      skyBox.firstElementChild.style.transform = `translate(${sunX.toFixed(1)}px,${(sunY - hz).toFixed(1)}px)`;
+      paper.style.clipPath = `circle(${radius}px)`;
+      paper.style.setProperty("--lens", `radial-gradient(circle at ${lens[0].toFixed(1)}px ${lens[1].toFixed(1)}px,transparent ${lens[2].toFixed(1)}px,#000 ${(lens[2] + 0.6).toFixed(1)}px)`);
+      paper.classList.toggle("holed", lens[2] > 0);
       $("#tags").classList.toggle("ink", ink > 0.45);
-      layer(me, clamp(1 - up * 3.4 - near * 3));
-      layer(name, world.classList.contains("neg") ? 0 : clamp(1.5 - up * 2.4 - near * 4));
+      const shore = isle < 0 && !neg;
+      layer(me, shore ? clamp(1 - up * 3.4 - near * 3) : 0);
+      layer(name, shore ? clamp(1.5 - up * 2.4 - near * 4) : 0);
       name.style.transform = `translateY(${(up * 62).toFixed(2)}vh)`;
       /* the mountains get their names once mine has gone */
-      const named = Math.max(clamp(up * 4 - 1.1), clamp(near * 3));
+      const named = isle >= 0 ? 1 : Math.max(clamp(up * 4 - 1.1), clamp(near * 3));
       $("#tags").style.setProperty("--named", named.toFixed(3));
       $("#tags").style.visibility = named > 0.01 ? "" : "hidden";
       layer(foot, clamp((up - 0.6) * 3) * clamp(1 - ink * 5));
-      layer(after, world.classList.contains("neg") ? 0 : clamp(ink * 3 - 1.6));
+      layer(after, shore ? clamp(ink * 3 - 1.6) : 0);
+    },
+    /* a few words about the mountain under the mouse */
+    onHover(i, x, y, w, h) {
+      if (i < 0) {
+        peek.classList.remove("on");
+        peek.i = -1;
+        return;
+      }
+      if (peek.i !== i) {
+        const p = P[i];
+        peek.i = i;
+        peek.innerHTML = `${p.result ? `<b>${p.result[0]}</b><span>${p.result[1]}</span>` : ""}<p>${p.say}</p>`;
+        peek.classList.add("on");
+      }
+      const W = peek.offsetWidth,
+        H = peek.offsetHeight,
+        left = clamp(x + w / 2 - W / 2, 10, innerWidth - W - 10),
+        above = y - H - 8 > 56;
+      peek.style.transform = `translate(${left}px,${above ? y - H - 8 : y + h + 30}px)`;
+    },
+    onHour({ css, night }) {
+      css.slice(0, 4).forEach((c, i) => world.style.setProperty("--s" + i, c));
+      document.documentElement.style.setProperty("--sea", css[4]);
+      world.style.setProperty("--night", night.toFixed(3));
     },
   });
   const edges = land ? land.edges : Land.links(P);
@@ -48,10 +93,12 @@
     document.body.classList.add("nomap");
     layer(me, 1);
   }
-  const ticks = $("#ticks");
+  const ticks = $("#ticks"),
+    here0 = $("#here");
 
   /* sizes are read once per resize, so scrolling never forces a layout */
   const scenes = $$(".scene"),
+    parts = $$(".part"),
     about = $("#about"),
     path = $("#path"),
     index = $("#index"),
@@ -82,6 +129,8 @@
     ACT = 0.6,
     NEXT = 2.7,
     LAST = scenes.length - 1,
+    /* from which side each island is seen first */
+    ROUND = [-0.25, 2.75, 0.35, 0.6],
     PATH = years.length - 0.4 /* one step for each year, and the last one rests a little less */,
     soft = (k) => k * k * (3 - 2 * k);
 
@@ -94,12 +143,65 @@
       ink: 0,
       neg: 0,
       pan: 0,
-      lift: small() ? 0.74 : 0.5,
+      lift: small() ? 0.5 : 0.3,
       shift: 0.12,
-      drop: small() ? -0.2 : 0.1,
+      drop: small() ? -0.14 : 0.14,
       quiet: false,
     };
   let shown = 0;
+  /* the small map in the corner: the coast, this part's island filled in, and a dot on the project */
+  let marked = "";
+  const mark = (e) => {
+    const isle = parts.indexOf(parts.findLast((p) => scenes.indexOf(p) <= scenes.indexOf(e))),
+      spot = at(e.id),
+      state = isle + "," + spot + here0.classList.contains("light");
+    if (state === marked || !land) return;
+    marked = state;
+    here0.lastElementChild.textContent = F[isle];
+    const c = here0.firstElementChild,
+      { NX, NZ, X, Z, h, place } = land.coast,
+      wide = X > Z;
+    c.width = wide ? 132 : 60;
+    c.height = wide ? 76 : 104;
+    const g = c.getContext("2d"),
+      img = g.createImageData(c.width, c.height),
+      ink = here0.classList.contains("light") ? 0 : 255,
+      land0 = (x, y) => {
+        const i = Math.round((x / (c.width - 1)) * (NX - 1)),
+          j = Math.round((y / (c.height - 1)) * (NZ - 1));
+        return h[j * NX + i] > 0.31;
+      };
+    for (let y = 1; y < c.height - 1; y++)
+      for (let x = 1; x < c.width - 1; x++) {
+        if (!land0(x, y)) continue;
+        const a = ((x / (c.width - 1)) * 2 - 1) * X,
+          b = ((y / (c.height - 1)) * 2 - 1) * Z;
+        let near = 0,
+          best = 9;
+        place.forEach((p, i) => {
+          const d = Math.hypot(p[0] - a, p[1] - b);
+          if (d < best) [best, near] = [d, i];
+        });
+        const rim = !land0(x - 1, y) || !land0(x + 1, y) || !land0(x, y - 1) || !land0(x, y + 1),
+          k = (y * c.width + x) * 4;
+        img.data[k] = img.data[k + 1] = img.data[k + 2] = ink;
+        img.data[k + 3] = P[near].field === isle ? 255 : rim ? 150 : 0;
+      }
+    g.putImageData(img, 0, 0);
+    if (spot >= 0) {
+      const [a, b] = place[spot],
+        x = ((a / X + 1) / 2) * c.width,
+        y = ((b / Z + 1) / 2) * c.height;
+      g.fillStyle = ink ? "#000" : "#fff";
+      g.beginPath();
+      g.arc(x, y, 7, 0, 7);
+      g.fill();
+      g.fillStyle = ink ? "#fff" : "#000";
+      g.beginPath();
+      g.arc(x, y, 3.5, 0, 7);
+      g.fill();
+    }
+  };
   function onScroll() {
     const y = shown,
       s = y / unit,
@@ -132,7 +234,11 @@
       (here === about && y > start(about) - 60) || (here === index && y > start(index) - 60 && y < end - 60);
     nav.classList.toggle("solid", plain);
     nav.classList.toggle("w", plain);
-    ticks.classList.toggle("on", s > 6 && y < start(about) - vh * 0.5);
+    const inWork = s > 5.9 && y < start(about) - vh * 0.5;
+    ticks.classList.toggle("on", inWork);
+    here0.classList.toggle("on", inWork);
+    here0.classList.toggle("light", nav.classList.contains("light"));
+    if (inWork) mark(scenes.findLast((e) => (y - start(e)) / unit > COME * 0.5) || scenes[0]);
     if (Math.abs(y - seenY) > 6) {
       nav.classList.toggle(
         "away",
@@ -146,23 +252,63 @@
       if (here && a.hash === "#" + here.id) a.setAttribute("aria-current", "true");
       else a.removeAttribute("aria-current");
     });
-    /* land: sunset, map, ink, and at the very end the same shore in white on black */
-    const last = y > end - vh * 1.1;
-    world.classList.toggle("neg", last);
-    land?.pause(s > 6.25 && !last && !(current >= 0 && !sheet.classList.contains("wide")));
+    /* land: sunset, map, ink, then a flight around the island that opens each part, and at the very end
+       the first shore again in white on black */
+    const last = y > end - vh * 1.1,
+      front = parts.findLast((e) => y > start(e)),
+      isle = front ? parts.indexOf(front) : -1,
+      along = front ? (y - start(front)) / unit : 0,
+      onPart = front && along < NEXT + COME + 0.05;
+    world.classList.toggle("neg", last || !!(onPart && front.firstElementChild.className === "k"));
+    land?.pause(s > 6.25 && !last && !onPart && !(current >= 0 && !sheet.classList.contains("wide")));
     if (last) {
       const p = clamp((y - end) / vh);
       land?.scene({
         ...base,
+        rise: 0,
         ink: 1,
         neg: 1,
         pan: 0.5 - p * 0.6,
         shift: 0,
         lift: base.lift + 0.16 - p * 0.12,
-        drop: small() ? 0.06 : 0.46,
+        drop: small() ? 0.06 : vh <= 480 ? 0.86 : 0.46,
         quiet: true,
+        isle: -1,
       });
-    } else land?.scene({ ...base, drop: base.drop * (1 - soft(clamp(s / UP))), rise: clamp(s / UP), ink: clamp((s - INK[0]) / (INK[1] - INK[0])) });
+    } else if (onPart)
+      land?.scene({
+        ...base,
+        rise: isle ? 0 : 1 - soft(clamp(along / COME)),
+        ink: 1,
+        neg: front.firstElementChild.className === "k" ? 1 : 0,
+        shift: 0,
+        drop: small() ? -0.16 : vh <= 480 ? 0.32 : 0.27,
+        isle,
+        round: ROUND[isle] + (still ? 0 : (along / (NEXT + COME) - 0.5) * 0.7),
+      });
+    else {
+      const rise = clamp(s / UP),
+        ink = clamp((s - INK[0]) / (INK[1] - INK[0]));
+      /* without movement the land only shows its two finished views */
+      land?.scene({
+        ...base,
+        isle: -1,
+        drop: base.drop * (1 - soft(rise)),
+        rise: still ? Math.round(rise) : rise,
+        ink: still ? Math.round(ink) : ink,
+      });
+    }
+    if (!onPart && !last && s > 6.25) for (const e of [me, name, title]) layer(e, 0);
+    if (onPart) {
+      if (title.dataset.i !== String(isle)) {
+        title.dataset.i = isle;
+        title.innerHTML = F[isle].split(" ").map((w) => `<span>${w}</span>`).join(" ");
+        title.style.setProperty("--len", small() ? Math.max(...F[isle].split(" ").map((w) => w.length)) : F[isle].length);
+      }
+      const come = soft(clamp((along - 0.15) / 0.75));
+      title.style.setProperty("--up", ((1 - come) * 100).toFixed(2));
+      layer(title, come > 0 ? 1 : 0);
+    } else layer(title, 0);
     /* scenes */
     let now = null;
     document.body.style.setProperty(
@@ -171,14 +317,16 @@
     );
     scenes.forEach((e, i) => {
       const t = (y - start(e)) / unit,
-        r = soft(clamp(t / COME)),
-        on = t > 0 && t < NEXT + (i === LAST ? 1.05 : COME + 0.03);
+        /* the last scene of a part leaves the way it came, and the next island is behind it */
+        leaves = scenes[i + 1]?.classList.contains("part"),
+        r = leaves && t > NEXT ? 1 - soft(clamp((t - NEXT) / COME)) : soft(clamp(t / COME)),
+        on = t > 0 && t < NEXT + (i === LAST ? 1.05 : leaves ? COME : COME + 0.03);
       e.classList.toggle("on", on);
       if (!on) return;
       e.style.setProperty("--r", r.toFixed(4));
       /* the words of the old scene leave before the words of the new one come, so two texts never meet */
       const after = i === LAST ? 0 : soft(clamp((t - NEXT) / COME));
-      e.style.setProperty("--say", Math.min(clamp((r - 0.52) / 0.4), clamp(1 - after / 0.42)).toFixed(3));
+      e.style.setProperty("--say", Math.min(leaves && t > NEXT ? 1 : clamp((r - 0.52) / 0.4), clamp(1 - after / 0.42)).toFixed(3));
       e.classList.toggle("full", r === 1);
       if (r > 0.5) now = e;
       stageOf[e.id]?.(clamp((t - COME) / ACT), r);
@@ -657,6 +805,144 @@
     };
   }
 
+  /* a ball on a plate: the plate sees it late, like the real one, and tilts to bring it back */
+  {
+    const c = $("#ball-plate canvas"),
+      g = c.getContext("2d"),
+      p = [0.5, -0.3],
+      v = [0, 0],
+      tilt = [0, 0],
+      past = [];
+    let last = 0,
+      kick = 0,
+      trail = [];
+    loops["ball-plate"] = (t) => {
+      const d = Math.min(devicePixelRatio || 1, 1.5),
+        W = c.clientWidth,
+        H = c.clientHeight;
+      if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) {
+        c.width = Math.round(W * d);
+        c.height = Math.round(H * d);
+      }
+      const R = small() ? W * 0.33 : Math.min(W * 0.2, H * 0.33),
+        cx = small() ? W / 2 : W * 0.69,
+        cy = H * 0.43,
+        LOW = 0.62,
+        /* a point of the plate on the screen, with the tilt made larger so that it shows */
+        put = (x, y, up = 0) => {
+          const z = -(tilt[0] * x + tilt[1] * y) * 2.4 + up,
+            a = 0.5,
+            u = x * Math.cos(a) - y * Math.sin(a),
+            w = x * Math.sin(a) + y * Math.cos(a);
+          return [cx + u * R, cy + w * R * LOW - z * R * 0.78];
+        };
+      let dt = Math.min(0.05, (t - last) / 1000 || 0.016);
+      last = t;
+      if (t > kick) {
+        if (kick) {
+          const a = Math.random() * 7;
+          v[0] += Math.cos(a) * 1.5;
+          v[1] += Math.sin(a) * 1.5;
+        }
+        kick = t + 4200;
+      }
+      if (pointer) {
+        const o = c.getBoundingClientRect(),
+          b = put(...p),
+          dx = b[0] - (pointer.x - o.left),
+          dy = b[1] - (pointer.y - o.top),
+          q = Math.hypot(dx, dy),
+          reach = R * 0.3;
+        if (q < reach && q > 0.1 && t - pointer.t < 200) {
+          const a = -0.5,
+            u = dx / q,
+            w = dy / q / LOW,
+            push = (1 - q / reach) * 26 * dt;
+          v[0] += (u * Math.cos(a) - w * Math.sin(a)) * push;
+          v[1] += (u * Math.sin(a) + w * Math.cos(a)) * push;
+          kick = t + 5200;
+        }
+      }
+      for (let n = Math.ceil(dt / 0.005), e = dt / n; n--; ) {
+        past.push([p[0], p[1], v[0], v[1]]);
+        const seen = past.length > 15 ? past.shift() : past[0];
+        for (let i = 0; i < 2; i++) {
+          const want = clamp(0.9 * seen[i] + 0.62 * seen[i + 2], -0.24, 0.24);
+          tilt[i] += (want - tilt[i]) * Math.min(1, e * 22);
+          v[i] += (-9 * tilt[i] - v[i] * 0.25) * e;
+          p[i] += v[i] * e;
+          if (Math.abs(p[i]) > 0.92) {
+            p[i] = Math.sign(p[i]) * 0.92;
+            v[i] *= -0.35;
+          }
+        }
+      }
+      trail.push([...p]);
+      if (trail.length > 46) trail.shift();
+      g.setTransform(d, 0, 0, d, 0, 0);
+      g.clearRect(0, 0, W, H);
+      g.lineJoin = g.lineCap = "round";
+      g.strokeStyle = "#000";
+      const poly = (pts) => {
+        g.beginPath();
+        pts.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q)));
+        g.closePath();
+      };
+      const rim = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ];
+      /* the post under it */
+      const foot = [cx, cy + R * 0.98];
+      g.lineWidth = Math.max(8, R * 0.06);
+      g.beginPath();
+      g.moveTo(cx, cy);
+      g.lineTo(...foot);
+      g.moveTo(cx - R * 0.34, foot[1]);
+      g.lineTo(cx + R * 0.34, foot[1]);
+      g.stroke();
+      const T = R * 0.07;
+      g.fillStyle = "#000";
+      poly(rim.map(([x, y]) => put(x, y)).map(([x, y]) => [x, y + T]));
+      g.lineWidth = 3;
+      g.fill();
+      g.stroke();
+      g.fillStyle = "#fff";
+      poly(rim.map((q) => put(...q)));
+      g.fill();
+      g.stroke();
+      /* target rings */
+      g.lineWidth = 2;
+      for (const r of [0.12, 0.42, 0.72]) {
+        g.beginPath();
+        for (let i = 0; i <= 48; i++) {
+          const q = put(Math.cos(i * 0.1309) * r, Math.sin(i * 0.1309) * r);
+          i ? g.lineTo(...q) : g.moveTo(...q);
+        }
+        g.stroke();
+      }
+      for (let i = 1; i < trail.length; i++) {
+        g.lineWidth = (i / trail.length) * R * 0.05;
+        g.beginPath();
+        g.moveTo(...put(...trail[i - 1]));
+        g.lineTo(...put(...trail[i]));
+        g.stroke();
+      }
+      const r = R * 0.12,
+        q = put(p[0], p[1], 0.13);
+      g.fillStyle = "#000";
+      g.beginPath();
+      g.arc(...q, r, 0, 7);
+      g.fill();
+      g.fillStyle = "#fff";
+      g.beginPath();
+      g.arc(q[0] - r * 0.32, q[1] - r * 0.36, r * 0.24, 0, 7);
+      g.fill();
+    };
+  }
+
   /* portrait: dots that gather into a face and make room for the mouse */
   let face = () => {},
     faceWake = () => {};
@@ -831,7 +1117,7 @@
             ? start(about)
             : h === "#contact"
               ? start(contact) + vh * 0.5
-              : start($(h))
+              : start($(h)) + ($(h).classList.contains("scene") ? unit * 1.6 : 0)
   );
   document.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#"]');
@@ -843,8 +1129,9 @@
   });
   ticks.innerHTML = scenes
     .map((s) => {
-      const p = P[at(s.id)].name;
-      return `<button type="button" aria-label="${p}" title="${p}"><i></i></button>`;
+      const part = parts.indexOf(s),
+        p = part < 0 ? P[at(s.id)].name : F[part];
+      return `<button type="button"${part < 0 ? "" : ' class="first"'} aria-label="${p}" title="${p}"><i></i></button>`;
     })
     .join("");
   $$("button", ticks).forEach(
@@ -866,6 +1153,42 @@
         behavior: "instant",
       });
   });
+
+  /* every part lists what stands on its island */
+  parts.forEach((e, k) => {
+    $(".list", e).innerHTML = P.map((p, i) => [p, i])
+      .filter(([p]) => p.field === k)
+      .sort((a, b) => b[0].size - a[0].size)
+      .map(([p]) => `<button class="link" type="button" data-i="${p.id}">${p.name}</button>`)
+      .join("");
+  });
+
+  /* the sun of the map, and the button that stops all movement */
+  $("#hour").oninput = (e) => {
+    e.target.style.setProperty("--v", e.target.value / 100);
+    land?.time(e.target.value / 100);
+  };
+  const flips = $$(".flip"),
+    say3d = () =>
+      flips.forEach((b) => {
+        b.textContent = still ? "Turn on 3D" : "Turn off 3D";
+      });
+  flips.forEach(
+    (b) =>
+      (b.onclick = () => {
+        still = !still;
+        try {
+          localStorage.setItem("3d", still ? "off" : "on");
+        } catch {}
+        document.documentElement.classList.toggle("calm", still);
+        land?.calm(still);
+        say3d();
+        onScroll();
+        play();
+      }),
+  );
+  document.documentElement.classList.toggle("calm", still);
+  say3d();
 
   /* skills light up the mountains where they were used */
   const SKILLS = {
@@ -967,10 +1290,10 @@
             (field < 0 || p.field === field) &&
             (!q || [p.name, ...p.tools, ...(q.length > 2 ? [p.say] : [])].some(word)),
         )
-        .sort((a, b) => b[0].size - a[0].size)
+        .sort((a, b) => a[0].field - b[0].field || b[0].size - a[0].size)
         .map(
-          ([p, i]) =>
-            `<button class="row" type="button" data-i="${p.id}"><b>${mark(p.name)}</b><span>${mark(p.say)}</span><span>${STATE[p.state]}, ${p.year}</span></button>`,
+          ([p, i], n, all) =>
+            `${n && all[n - 1][0].field === p.field ? "" : `<h3 class="group">${F[p.field]}</h3>`}<button class="row" type="button" data-i="${p.id}"><b>${mark(p.name)}</b><span>${mark(p.say)}</span><span>${STATE[p.state]}, ${p.year}</span></button>`,
         )
         .join("") ||
       `<p class="none">No project matches "${safe(q)}". Try a tool, such as Python or Docker.</p>`;
@@ -1091,7 +1414,9 @@
     else if (g) open((current + +g + P.length) % P.length);
     else if (b.dataset.i) open(+b.dataset.i);
   };
-  $("#gl").onclick = () => close();
+  world.addEventListener("click", (e) => {
+    if (!e.target.closest("#tags")) close();
+  });
   addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
   });

@@ -22,9 +22,10 @@
   </head>
   <body>
     <div id="world">
-      <div class="sky"></div>
+      <div class="sky"><i></i></div>
       <p class="name" aria-hidden="true"><span>Mohammed</span> <span>Khatiri</span></p>
       <div class="paper"></div>
+      <p class="title" aria-hidden="true"></p>
       <canvas id="gl" aria-hidden="true"></canvas><canvas id="over" aria-hidden="true"></canvas>
       <div id="tags"></div>
     </div>
@@ -32,6 +33,7 @@
       <a href="#map">Map</a><a href="#work">Work</a><a href="#about">About</a><a href="#path">Path</a
       ><a href="#index">Projects</a><a href="#contact">Contact</a>
     </nav>
+    <a id="here" href="#map" aria-label="Back to the map"><canvas width="132" height="76" aria-hidden="true"></canvas><span></span></a>
     <div id="ticks" role="group" aria-label="Go to a project"></div>
     <main>
       <div class="stage" id="top">
@@ -46,17 +48,25 @@
               >
             </p>
             <div class="go">
-              <a class="btn" href="#map">Explore the map</a
+              <a class="btn" href="#map">Explore<span> the map</span></a
               ><a class="btn two" href="assets/CV_MOHAMMED_KHATIRI_english.pdf" target="_blank" rel="noopener"
                 >Read my CV</a
-              >
+              ><button class="btn two flip" type="button">Turn off 3D</button>
             </div>
           </div>
           <div class="foot">
-            <p>
-              Every mountain is something I built or plan to build.
-              <span>Press one, or pick a skill to see where I used it.</span>
-            </p>
+            <div class="hints">
+              <p>
+                Every mountain is something I built or plan to build.
+                <span>Drag to turn the land. Pick a skill and only the mountains built with it stay.</span>
+              </p>
+              <div class="tune">
+                <label
+                  >Time of day <input id="hour" type="range" min="0" max="100" value="70" aria-label="Time of day"
+                /></label>
+                <button class="flip" type="button">Turn off 3D</button>
+              </div>
+            </div>
             <div class="shelf">
               <div class="dock chips" id="dock" role="group" aria-label="Light up projects by skill"></div>
               <button class="slide back" type="button" aria-label="Earlier skills" hidden></button>
@@ -68,6 +78,16 @@
       </div>
 
       <div id="work">
+        <section class="scene part" id="ai">
+          <div class="w">
+            <h2 class="unseen">AI and knowledge</h2>
+            <div class="low">
+              <p class="plain">Models that read, search and decide, and that show where every answer comes from.</p>
+              <div class="list"></div>
+            </div>
+          </div>
+        </section>
+
         <section class="scene" id="maroclear">
           <div class="k">
             <p class="redact">
@@ -84,61 +104,6 @@
                 </p>
               </div>
               <button class="link" type="button" data-i="maroclear">Open the project</button>
-            </div>
-          </div>
-        </section>
-
-        <section class="scene" id="nous">
-          <div class="w">
-            <div class="bill">
-              <p class="bang">
-                read max&nbsp;<b id="reads">20</b
-                ><span class="set"
-                  ><button type="button" data-n="-1" aria-label="Read one page less"><i></i></button
-                  ><button type="button" data-n="1" aria-label="Read one page more"><i></i><i></i></button
-                ></span>
-              </p>
-              <div class="meter" aria-hidden="true"><i></i><u></u></div>
-              <p class="verdict" id="verdict"></p>
-            </div>
-            <div class="low">
-              <div>
-                <h2>Nous</h2>
-                <p class="plain">
-                  A small language for programs that call AI. The compiler works out the worst bill before
-                  anything runs, and refuses if text from strangers could push it past your limit. These are
-                  its real numbers. Change the count.
-                </p>
-              </div>
-              <button class="link" type="button" data-i="nous">Open the project</button>
-            </div>
-          </div>
-        </section>
-
-        <section class="scene" id="pentest">
-          <div class="k">
-            <div class="ask">
-              <p class="bang" id="may" aria-live="off">May I scan this machine?</p>
-              <div class="go">
-                <button type="button" id="yes">Yes</button><button type="button" id="no">No</button>
-              </div>
-              <ol class="did" id="did">
-                <li>Scan</li>
-                <li>Analyse</li>
-                <li>Get in</li>
-                <li>Look around</li>
-                <li>Report</li>
-              </ol>
-            </div>
-            <div class="low">
-              <div>
-                <h2>Pentest agents</h2>
-                <p class="plain">
-                  AI agents that test a lab network for weak spots. They explain each step and wait. Scroll as
-                  much as you like, nothing here moves until you answer.
-                </p>
-              </div>
-              <button class="link" type="button" data-i="pentest">Open the project</button>
             </div>
           </div>
         </section>
@@ -201,43 +166,6 @@
           </div>
         </section>
 
-        <section class="scene" id="raft">
-          <div class="k">
-            <div class="trio" role="group" aria-label="Three servers. Press one to crash it">
-              <button type="button">still running</button><button type="button">still running</button
-              ><button type="button">still running</button>
-            </div>
-            <div class="low">
-              <div>
-                <p aria-live="off" id="vote">Three servers, one leader. Press one to crash it.</p>
-                <h2>Raft key-value store</h2>
-                <p class="plain">
-                  When the leader dies, the others elect a new one in about 0.2 seconds, the same speed you
-                  see here. Ten crashes, no confirmed write lost.
-                </p>
-              </div>
-              <button class="link" type="button" data-i="raft">Open the project</button>
-            </div>
-          </div>
-        </section>
-
-        <section class="scene" id="mnemosyne">
-          <div class="w">
-            <canvas aria-hidden="true"></canvas>
-            <p class="bang">0.94</p>
-            <div class="low">
-              <div>
-                <h2>ProjMnemosyne</h2>
-                <p class="plain">
-                  Each dot is a research paper, 111 in all. Ask where a claim comes from and it picks the five
-                  closest. About 94 times out of 100, the right paper is one of them.
-                </p>
-              </div>
-              <button class="link" type="button" data-i="mnemosyne">Open the project</button>
-            </div>
-          </div>
-        </section>
-
         <section class="scene" id="glassbox">
           <div class="k">
             <p class="bang">Not a black box.</p>
@@ -280,8 +208,25 @@
           </div>
         </section>
 
-        <section class="scene" id="tree-research">
+        <section class="scene" id="mnemosyne">
           <div class="w">
+            <canvas aria-hidden="true"></canvas>
+            <p class="bang">0.94</p>
+            <div class="low">
+              <div>
+                <h2>ProjMnemosyne</h2>
+                <p class="plain">
+                  Each dot is a research paper, 111 in all. Ask where a claim comes from and it picks the five
+                  closest. About 94 times out of 100, the right paper is one of them.
+                </p>
+              </div>
+              <button class="link" type="button" data-i="mnemosyne">Open the project</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene" id="tree-research">
+          <div class="k">
             <div class="squeeze">
               <p class="cut">expensive</p>
               <div class="bar cut"></div>
@@ -297,6 +242,129 @@
                 </p>
               </div>
               <button class="link" type="button" data-i="tree-research">Open the project</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene part" id="systems">
+          <div class="w">
+            <h2 class="unseen">Systems</h2>
+            <div class="low">
+              <p class="plain">The things other programs stand on: a database that survives crashes, a language with its own compiler.</p>
+              <div class="list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene" id="raft">
+          <div class="k">
+            <div class="trio" role="group" aria-label="Three servers. Press one to crash it">
+              <button type="button">still running</button><button type="button">still running</button
+              ><button type="button">still running</button>
+            </div>
+            <div class="low">
+              <div>
+                <p aria-live="off" id="vote">Three servers, one leader. Press one to crash it.</p>
+                <h2>Raft key-value store</h2>
+                <p class="plain">
+                  When the leader dies, the others elect a new one in about 0.2 seconds, the same speed you
+                  see here. Ten crashes, no confirmed write lost.
+                </p>
+              </div>
+              <button class="link" type="button" data-i="raft">Open the project</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene" id="nous">
+          <div class="w">
+            <div class="bill">
+              <p class="bang">
+                read max&nbsp;<b id="reads">20</b
+                ><span class="set"
+                  ><button type="button" data-n="-1" aria-label="Read one page less"><i></i></button
+                  ><button type="button" data-n="1" aria-label="Read one page more"><i></i><i></i></button
+                ></span>
+              </p>
+              <div class="meter" aria-hidden="true"><i></i><u></u></div>
+              <p class="verdict" id="verdict"></p>
+            </div>
+            <div class="low">
+              <div>
+                <h2>Nous</h2>
+                <p class="plain">
+                  A small language for programs that call AI. The compiler works out the worst bill before
+                  anything runs, and refuses if text from strangers could push it past your limit. These are
+                  its real numbers. Change the count.
+                </p>
+              </div>
+              <button class="link" type="button" data-i="nous">Open the project</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene part" id="control">
+          <div class="k">
+            <h2 class="unseen">Simulation and control</h2>
+            <div class="low">
+              <p class="plain">Maths that moves something: a ball, a robot, a swarm, a ray of light.</p>
+              <div class="list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene" id="ball-plate">
+          <div class="w">
+            <canvas aria-hidden="true"></canvas>
+            <p class="bang">Stay.</p>
+            <div class="low">
+              <div>
+                <h2>Ball and plate</h2>
+                <p class="plain">
+                  Four of us built a plate that tilts to keep a ball in place. A camera finds the ball 60 times
+                  a second, and everything happens 75 milliseconds late. It still holds it to within 1 to 1.5
+                  millimetres. Push the ball and see.
+                </p>
+              </div>
+              <button class="link" type="button" data-i="ball-plate">Open the project</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene part" id="security">
+          <div class="k">
+            <h2 class="unseen">Security and cloud</h2>
+            <div class="low">
+              <p class="plain">Servers that lock themselves down, and agents that look for the way in.</p>
+              <div class="list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene" id="pentest">
+          <div class="w">
+            <div class="ask">
+              <p class="bang" id="may" aria-live="off">May I scan this machine?</p>
+              <div class="go">
+                <button type="button" id="yes">Yes</button><button type="button" id="no">No</button>
+              </div>
+              <ol class="did" id="did">
+                <li>Scan</li>
+                <li>Analyse</li>
+                <li>Get in</li>
+                <li>Look around</li>
+                <li>Report</li>
+              </ol>
+            </div>
+            <div class="low">
+              <div>
+                <h2>Pentest agents</h2>
+                <p class="plain">
+                  AI agents that test a lab network for weak spots. They explain each step and wait. Scroll as
+                  much as you like, nothing here moves until you answer.
+                </p>
+              </div>
+              <button class="link" type="button" data-i="pentest">Open the project</button>
             </div>
           </div>
         </section>
@@ -501,9 +569,13 @@
             >
           </div>
           <small><a href="#top">Back to the sunset</a></small>
+          <p class="credit">
+            Mohammed built the mountains. Claude, <span lang="ar" dir="rtl">الألمعي</span>, drew the sea around them.
+          </p>
         </div>
       </section>
     </main>
+    <div id="peek" aria-hidden="true"></div>
     <aside id="sheet" role="dialog" aria-label="Project" tabindex="-1"></aside>
     <noscript
       ><style>
@@ -519,6 +591,11 @@
         }
         .redact span:not(.last)::after {
           display: none;
+        }
+        .part,
+        #here,
+        .tune {
+          display: none !important;
         }
         .grown i {
           opacity: 1 !important;

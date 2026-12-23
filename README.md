@@ -1,6 +1,6 @@
 # Portfolio
 
-My portfolio, as a place you can walk through. It opens on a 3D shore at sunset, where each mountain is a project. Scroll and it lifts into a map, turns into an ink drawing, and then each project gets a black or white scene that acts out its own idea.
+My portfolio, as a place you can walk through. It opens on a 3D shore at sunset, where each mountain is a project. Scroll and it lifts into a map you can turn, light and filter. Then the page goes island by island: each part opens on its own island in ink, and its projects follow as black or white scenes that act out their own idea.
 
 Plain HTML, CSS and JavaScript. The land is drawn with WebGL2, without any library, and there is no build step.
 
