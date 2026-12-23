@@ -407,7 +407,7 @@ window.PROJECTS = [
       ],
       [
         "What was hard",
-        "Everything happens 75 milliseconds late, and the plate warped halfway through. We measured both and corrected for them.",
+        "Everything happens 75 milliseconds late, and the plate warped late in the project. We measured both and corrected for most of it.",
       ],
       [
         "What came out",
