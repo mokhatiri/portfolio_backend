@@ -59,8 +59,9 @@ const Paint = (() => {
     float ca=1.-abs(g4(u*2.6+n*.03+t*.006).r*2.-1.); ca=pow(ca,7.)*exp(-d*22.);
     vec3 floorc=C(0xd9c394)*(sun*lit*.62+amb)*(.85+ca*1.1), body=mix(shallow,deep,smoothstep(0.,.16,d))*(.55+.45*lit);
     vec3 v=mix(mix(body,floorc,path*.92),sky,F);
+    /* the sun glitters on the water close by; far away and seen from low it would shrink to a white needle */
     vec3 G=normalize(disc+E); float g=max(dot(N,G),0.);
-    v+=sun*(pow(g,240.)*1.5+pow(g,1800.)*7.)*mix(.35,1.,lit)*(1.-night*.6)*smoothstep(.035,.13,E.y);
+    v+=sun*(pow(g,240.)*1.5+pow(g,1800.)*7.)*mix(.35,1.,lit)*(1.-night*.6)*smoothstep(.035,.13,E.y)*mix(1.-smoothstep(1.3,2.8,r),1.,smoothstep(.3,.75,E.y));
     float surf=g4(u*7.+t*.004).g*.6+g4(u*19.-t*.006).b*.4, band=sin(d*430.-t*1.1+g4(u*3.).r*9.)*.5+.5;
     float foam=smoothstep(.0055,.0005,d+(surf-.5)*.008)+smoothstep(.72,1.,band)*smoothstep(.030,.004,d)*smoothstep(.48,.66,surf)*.8;
     return mix(v,sun*.55*lit+amb*1.7,clamp(foam,0.,.92));
