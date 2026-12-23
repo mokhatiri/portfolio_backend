@@ -117,6 +117,17 @@
                 ? $("#work")
                 : null;
     nav.classList.toggle("bw", s > 3.52);
+    /* black letters on white pages, white on black: worked out here, because blending the two fails in Safari */
+    const paper = (at) => {
+      if (y >= end - at) return false;
+      if (y >= start(index) - at) return true;
+      if (y >= start(path) - at) return false;
+      if (y >= start(about) - at) return true;
+      const e = scenes.findLast((e) => (y - start(e)) / unit > COME * 0.5);
+      return e ? e.firstElementChild.className === "w" : !!land && s > 3.7;
+    };
+    nav.classList.toggle("light", paper(28));
+    ticks.classList.toggle("light", paper(vh / 2));
     const plain =
       (here === about && y > start(about) - 60) || (here === index && y > start(index) - 60 && y < end - 60);
     nav.classList.toggle("solid", plain);
@@ -256,6 +267,28 @@
       if (pts.every((o) => Math.hypot((o[0] - p[0]) * 1.7, o[1] - p[1]) > 0.085)) pts.push(p);
       else if (r() < 0.02) pts.push(p);
     }
+    /* the number is drawn on the canvas, exactly where the page would put it */
+    const word = $("#mnemosyne .bang");
+    let glyphs = [],
+      face = "";
+    const read = () => {
+      const o = c.getBoundingClientRect(),
+        css = getComputedStyle(word),
+        foot = document.createElement("i"),
+        spot = document.createRange();
+      foot.style.cssText = "display:inline-block;width:0;height:0";
+      word.append(foot);
+      const base = foot.getBoundingClientRect().bottom - o.top;
+      foot.remove();
+      face = `${css.fontWeight} ${css.fontSize} "Hanken Grotesk",sans-serif`;
+      glyphs = [...word.textContent].map((l, i) => {
+        spot.setStart(word.firstChild, i);
+        spot.setEnd(word.firstChild, i + 1);
+        return [l, spot.getBoundingClientRect().left - o.left, base];
+      });
+      word.classList.add("drawn");
+    };
+    document.fonts?.ready.then(() => (W = 0));
     loops.mnemosyne = (t) => {
       const d = Math.min(devicePixelRatio || 1, 1.5);
       if (W !== c.clientWidth || H !== c.clientHeight) {
@@ -263,6 +296,7 @@
         H = c.clientHeight;
         c.width = W * d;
         c.height = H * d;
+        read();
       }
       const m = lead(t);
       q = q ? [q[0] + (m.x - q[0]) * 0.16, q[1] + (m.y - q[1]) * 0.16] : [m.x, m.y];
@@ -277,7 +311,7 @@
           .sort((a, b) => a[0] - b[0])
           .slice(0, 5)
           .map((a) => a[1]);
-      g.fillStyle = g.strokeStyle = "#fff";
+      g.fillStyle = g.strokeStyle = "#000";
       g.beginPath();
       k.forEach((p, i) => {
         if (!near.includes(i)) {
@@ -310,6 +344,13 @@
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText("?", q[0], q[1] + 1);
+      /* the number goes on last and turns whatever it covers white */
+      g.globalCompositeOperation = "xor";
+      g.font = face;
+      g.textAlign = "left";
+      g.textBaseline = "alphabetic";
+      glyphs.forEach((a) => g.fillText(...a));
+      g.globalCompositeOperation = "source-over";
     };
   }
 
