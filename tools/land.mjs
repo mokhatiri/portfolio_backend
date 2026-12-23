@@ -2,13 +2,10 @@
 // Run it after changing projects.js, terrain.js or the layout in land.js: npm run land
 import { deflateSync } from "node:zlib";
 import { readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
-import vm from "node:vm";
 
 const root = new URL("../assets/", import.meta.url),
-  page = vm.createContext({ document: { currentScript: null }, TextEncoder, TextDecoder });
-page.window = page;
-for (const f of ["projects", "terrain", "land"]) vm.runInContext(readFileSync(new URL(`js/${f}.js`, root), "utf8"), page);
-const { files } = vm.runInContext("({ files: Land.kept(PROJECTS) })", page);
+  code = ["projects", "terrain", "land"].map((f) => readFileSync(new URL(`js/${f}.js`, root), "utf8")).join("\n"),
+  files = new Function("window", "document", `${code}\nreturn Land.kept(window.PROJECTS);`)({}, { currentScript: null });
 
 for (const f of readdirSync(new URL("land/", root))) unlinkSync(new URL(`land/${f}`, root));
 for (const { name, bytes } of files) {

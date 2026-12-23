@@ -950,15 +950,22 @@
     };
   }
 
-  /* portrait: dots that gather into a face and make room for the mouse */
+  /* portrait: dots gather into a face, then take on their colours and become the photo. Dots make room for
+     the mouse, and in the photo the mouse shows the dots underneath */
   let face = () => {},
     faceWake = () => {};
   {
     const c = $(".face"),
       g = c.getContext("2d"),
       im = new Image(),
-      N = small() ? 64 : 84;
+      photo = new Image(),
+      N = small() ? 64 : 84,
+      WAIT = 900,
+      TURN = 1700;
     let dots = [],
+      since = 0,
+      timer = 0,
+      open = 0,
       W = 0,
       H = 0,
       k = 0,
@@ -985,12 +992,14 @@
           r: clamp((hi - v) / (hi - lo)) ** 0.8 * 0.62,
           a: Math.random() * 7,
           far: 0.3 + Math.random() * 1.1,
-        }))
-        .filter((e) => e.r > 0.07);
+          wait: Math.random() * 0.35 + (0.35 * ((i / N) | 0)) / N,
+          ink: `rgb(${d[i * 4]},${d[i * 4 + 1]},${d[i * 4 + 2]})`,
+        }));
       shown = -1;
       onScroll();
     };
     im.src = "assets/img/mohammed.jpg";
+    photo.src = "assets/img/portrait.jpg";
     const draw = () => {
       busy = 0;
       const d = Math.min(devicePixelRatio || 1, 1.5);
@@ -1008,15 +1017,52 @@
       let moving = false;
       g.setTransform(d, 0, 0, d, 0, 0);
       g.clearRect(0, 0, W, H);
+      /* how far the dots have turned into the photo */
+      const ready = photo.complete && photo.naturalWidth > 0,
+        turn = !ready || !since ? 0 : still ? 1 : clamp((performance.now() - since) / TURN),
+        near = mx > ox && mx < ox + u * N && my > oy && my < oy + u * N ? 1 : 0;
+      open += (near - open) * (still ? 1 : 0.16);
+      if (Math.abs(near - open) < 0.01) open = near;
+      else moving = true;
+      if (turn > 0 && turn < 1) {
+        for (const e of dots) {
+          const s = clamp((turn * 1.15 - e.wait) / 0.42),
+            grown = Math.max(e.r, 0.05) + (0.74 - e.r) * s * s * (3 - 2 * s);
+          if (e.r < 0.07 && !s) continue;
+          g.fillStyle = s ? e.ink : "#000";
+          g.beginPath();
+          g.arc(ox + e.x * u, oy + e.y * u, grown * u, 0, 7);
+          g.fill();
+        }
+        g.globalAlpha = clamp((turn - 0.66) / 0.34);
+        g.drawImage(photo, ox, oy, u * N, u * N);
+        g.globalAlpha = 1;
+        ask();
+        return;
+      }
+      if (turn === 1) {
+        g.drawImage(photo, ox, oy, u * N, u * N);
+        if (open < 0.02) {
+          if (moving) ask();
+          return;
+        }
+        g.save();
+        g.beginPath();
+        g.arc(mx, my, R * 1.15 * open, 0, 7);
+        g.clip();
+        g.fillStyle = "#fff";
+        g.fillRect(0, 0, W, H);
+      }
       g.fillStyle = "#000";
       g.beginPath();
       for (const e of dots) {
+        if (e.r < 0.07) continue;
         let x = ox + e.x * u + Math.cos(e.a) * out * e.far * W,
           y = oy + e.y * u + Math.sin(e.a) * out * e.far * H;
         const dx = x - mx,
           dy = y - my,
           q = Math.hypot(dx, dy),
-          push = q < R ? (1 - q / R) ** 2 * R * 0.6 : 0;
+          push = q < R && turn < 1 ? (1 - q / R) ** 2 * R * 0.6 : 0;
         e.p = (e.p || 0) + (push - (e.p || 0)) * 0.22;
         if (Math.abs(push - e.p) > 0.2) moving = true;
         if (e.p > 0.1) {
@@ -1028,6 +1074,7 @@
         g.arc(x, y, r, 0, 7);
       }
       g.fill();
+      if (turn === 1) g.restore();
       if (moving && !still) ask();
     };
     const ask = () => {
@@ -1036,6 +1083,16 @@
     face = (p) => {
       if (p !== shown) {
         shown = k = still ? 1 : p;
+        /* the face stands for a moment before it turns into the photo; scrolling back up brings the dots back */
+        if (k > 0.985 && !timer)
+          timer = setTimeout(() => {
+            since = performance.now();
+            ask();
+          }, WAIT);
+        else if (k < 0.8 && timer) {
+          clearTimeout(timer);
+          timer = since = 0;
+        }
         ask();
       }
     };

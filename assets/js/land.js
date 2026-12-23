@@ -1,5 +1,4 @@
 // The map. Projects raise the land, shared tools become routes.
-// The particle swarm is ported from the Java terrain project.
 "use strict";
 
 const Land = (() => {
@@ -624,9 +623,6 @@ const Land = (() => {
       if (painter) furnish();
       else goPlain();
     };
-    const P = slim ? 10 : 16,
-      TR = 5;
-
     /* labels */
     const tags = projects.map((p, i) => {
       const b = document.createElement("button");
@@ -637,7 +633,6 @@ const Land = (() => {
       b.onclick = () => onPick(i);
       b.onpointerenter = () => {
         hover = i;
-        aim(i);
         if (still) run();
       };
       b.onpointerleave = () => {
@@ -647,7 +642,6 @@ const Land = (() => {
       };
       b.onfocus = () => {
         hover = i;
-        aim(i);
       };
       b.onblur = () => {
         hover = -1;
@@ -668,45 +662,51 @@ const Land = (() => {
       return { e, mid: [wide(0), wide(1)], reach: Math.max(...mine.map((p) => Math.hypot(p[0] - wide(0), p[1] - wide(1)))), x: clamp(mx, -X * 0.7, X * 0.7), z: Math.max(-Z * (slim ? 1.04 : 0.95), mz) };
     });
 
-    /* swarm: update rule of Particle.java, w 0.5, c1 = c2 = 1.5 */
-    let target = 0,
-      goal = place[0],
-      hover = -1,
+    let hover = -1,
       chosen = -1,
-      lights = null,
-      rest = 0;
-    const rnd = Math.random,
-      bees = Array.from({ length: P }, () => {
-        const p = [(rnd() - 0.5) * X, (rnd() - 0.5) * Z];
-        return { p, from: [...p], v: [0, 0], best: [...p], f: -9 };
-      });
-    let gb = null,
-      gf = -9;
-    const fit = (p) => -Math.hypot(p[0] - goal[0], p[1] - goal[1]);
-    function aim(i, spot) {
-      if (i === target && gb && !spot) return;
-      target = i;
-      goal = spot || place[i];
-      gb = null;
+      lights = null;
+
+    /* The swarm of the Terrain project searches its own mountain, and only while that project is open.
+       Update rule of Particle.java: w 0.5, c1 = c2 = 1.5 */
+    const HOME = projects.findIndex((p) => p.swarm),
+      TRAIL = 5,
+      bees = [];
+    let goal = null,
+      gb = null,
+      gf = 0,
+      hunt = 0,
+      step = 0;
+    const chance = () => Math.random() - 0.5,
+      fit = (p) => -Math.hypot(p[0] - goal[0], p[1] - goal[1]);
+    const send = (spot) => {
+      goal = spot;
       gf = -9;
       bees.forEach((s) => {
         s.f = fit(s.p);
         s.best = [...s.p];
-        s.v = [(rnd() - 0.5) * 0.25, (rnd() - 0.5) * 0.25];
+        s.v = [chance() * 0.2, chance() * 0.2];
         if (s.f > gf) {
           gf = s.f;
           gb = [...s.p];
         }
       });
-      rest = performance.now() + 5200;
-    }
+      hunt = performance.now() + 4600;
+    };
+    const release = () => {
+      bees.length = 0;
+      for (let i = 0; i < (slim ? 12 : 18); i++) {
+        const p = [place[HOME][0] + chance() * 0.7, place[HOME][1] + chance() * 0.7];
+        bees.push({ p, from: [...p] });
+      }
+      send(place[HOME]);
+      if (still) for (let i = 0; i < 6; i++) iterate();
+    };
     const iterate = () =>
       bees.forEach((s) => {
         s.from = [...s.p];
         for (let d = 0; d < 2; d++) {
-          const lim = d ? Z : X;
-          s.v[d] = 0.5 * s.v[d] + 1.5 * rnd() * (s.best[d] - s.p[d]) + 1.5 * rnd() * (gb[d] - s.p[d]);
-          s.p[d] = clamp(s.p[d] + s.v[d], -lim, lim) + (rnd() - 0.5) * 0.02;
+          s.v[d] = 0.5 * s.v[d] + 1.5 * Math.random() * (s.best[d] - s.p[d]) + 1.5 * Math.random() * (gb[d] - s.p[d]);
+          s.p[d] += s.v[d] + chance() * 0.03;
         }
         const f = fit(s.p);
         if (f > s.f) {
@@ -718,11 +718,6 @@ const Land = (() => {
           gb = [...s.p];
         }
       });
-    aim(0);
-    const gather = () => {
-      for (let i = 0; i < 30; i++) iterate();
-    };
-    if (still) gather();
 
     /* camera */
     let W = 1,
@@ -1099,16 +1094,6 @@ const Land = (() => {
         });
       }
 
-      if (!still && now - last > 420) {
-        last = now;
-        iterate();
-      }
-      if (hover < 0 && f0 < 0 && now > rest) {
-        let i = target;
-        do i = (i + 1) % K;
-        while ((want.isle >= 0 && projects[i].field !== want.isle) || (lights && !lights.has(i)));
-        aim(i);
-      }
       const project = (a, b, d) => {
         const w = m[3] * a + m[7] * b + m[11] * d + m[15];
         return [
@@ -1199,7 +1184,7 @@ const Land = (() => {
         const a = (now - ripple.t) / 1100;
         if (a > 1) ripple = null;
         else {
-          ctx.strokeStyle = HOT;
+          ctx.strokeStyle = "#f7ebdf";
           ctx.setLineDash([]);
           for (const q of [a, a * 0.55]) {
             ctx.globalAlpha = (1 - a) * 0.9;
@@ -1217,35 +1202,38 @@ const Land = (() => {
           ctx.globalAlpha = 1;
         }
       }
-      /* swarm */
-      const k = still ? 1 : Math.min(1, (now - last) / 420);
-      ctx.fillStyle = HOT;
-      for (const s of named > 0.5 ? bees : [])
-        for (let j = 0; j < TR; j++) {
-          const e = ease(Math.max(0, k - (TR - 1 - j) * 0.06)),
-            a = mix(s.from[0], s.p[0], e),
-            b = mix(s.from[1], s.p[1], e),
-            g = ground(a, b) + 0.012,
-            r = project(a, g, b);
-          if (r[2] < 0.06) continue;
-          if (!j) {
-            s.behind = false;
-            if (c < 0.6 || n > 0.3)
-              for (let q = 1; q < 8 && !s.behind; q++) {
-                const u = q / 12;
-                s.behind = ground(mix(a, eye[0], u), mix(b, eye[2], u)) > mix(g + 0.02, eye[1], u);
-              }
-          }
-          if (s.behind) break;
-          ctx.fillStyle = inside(r[0], r[1]) ? PEN : HOT;
-          ctx.globalAlpha = ((j + 1) / TR) ** 2 * 0.95;
-          ctx.beginPath();
-          ctx.arc(r[0], r[1], clamp((HH * 0.0075) / r[2], 1.8, 5) * (0.5 + (0.5 * (j + 1)) / TR), 0, 7);
-          ctx.fill();
-        }
       ctx.globalAlpha = 1;
 
-      const now2 = [on, want.quiet, want.isle, onHover && hover, lights ? [...lights].join(" ") : "", c < 0.5 ? target : -1].join();
+      /* the swarm, each light with a short trail */
+      if (bees.length && n > 0.3) {
+        if (!still && now - step > 420) {
+          step = now;
+          if (now > hunt) send([place[HOME][0] + chance() * 0.34, place[HOME][1] + chance() * 0.34]);
+          iterate();
+        }
+        const k = still ? 1 : Math.min(1, (now - step) / 420);
+        ctx.fillStyle = HOT;
+        for (const s of bees)
+          for (let j = 0; j < TRAIL; j++) {
+            const e = ease(Math.max(0, k - (TRAIL - 1 - j) * 0.06)),
+              a = mix(s.from[0], s.p[0], e),
+              b = mix(s.from[1], s.p[1], e),
+              g = ground(a, b) + 0.012,
+              r = project(a, g, b);
+            if (r[2] < 0.06) continue;
+            /* not through a mountain */
+            let behind = false;
+            for (let q = 1; q < 8 && !behind; q++) behind = ground(mix(a, eye[0], q / 12), mix(b, eye[2], q / 12)) > mix(g + 0.02, eye[1], q / 12);
+            if (behind) break;
+            ctx.globalAlpha = ((j + 1) / TRAIL) ** 2 * 0.95 * clamp((n - 0.3) * 2, 0, 1);
+            ctx.beginPath();
+            ctx.arc(r[0], r[1], clamp((HH * 0.0075) / r[2], 1.8, 5) * (0.5 + (0.5 * (j + 1)) / TRAIL), 0, 7);
+            ctx.fill();
+          }
+        ctx.globalAlpha = 1;
+      }
+
+      const now2 = [on, want.quiet, want.isle, onHover && hover, lights ? [...lights].join(" ") : ""].join();
       if (!scene && now2 === state) return;
       state = now2;
 
@@ -1312,7 +1300,7 @@ const Land = (() => {
         t.style.pointerEvents = show ? "" : "none";
         /* on the map the keyboard reaches every project, elsewhere only the ones in sight */
         t.style.visibility = show || (up > 0.9 && !(lights && !lights.has(i))) ? "" : "hidden";
-        t.classList.toggle("on", i === on || (on < 0 && i === target && c < 0.5));
+        t.classList.toggle("on", i === on);
         t.style.transform = `translate(${r[0].toFixed(1)}px,${r[1].toFixed(1)}px)`;
         t.lastChild.style.transform = `translate(${(left - r[0]).toFixed(1)}px,${(y - r[1]).toFixed(1)}px)`;
         t.firstChild.style.height = Math.max(0, r[1] - y - th) + "px";
@@ -1377,6 +1365,8 @@ const Land = (() => {
             /* fast enough: sharper again, but not up to where it was too slow before */
             quick = 0;
             moveQuality = Math.min(moveQuality * 1.15, best < 1 ? best * 0.92 : 1);
+            /* what was too slow once, while the page was still loading, may be fine later */
+            if (best < 1) best = Math.min(1, best * 1.05);
           }
           slow = count = 0;
         }
@@ -1385,7 +1375,10 @@ const Land = (() => {
         if (++count === 8) {
           const mean = slow / 8;
           if (mean > 38 && restQuality > 0.6) restQuality = Math.max(0.6, restQuality * 0.85);
-          else if (mean < 34 && restQuality < 1 && ++quick > 3 && restQuality < best) restQuality = Math.min(1, restQuality * 1.06);
+          else if (mean < 35.5 && restQuality < 1 && ++quick > 2) {
+            quick = 0;
+            restQuality = Math.min(1, restQuality * 1.12);
+          }
           /* still too much work: the sea holds its breath, and one last sharp picture stays */
           lazy = mean > 50 && restQuality <= 0.6 ? lazy + 1 : 0;
           if (lazy > 3) breath = false;
@@ -1401,7 +1394,7 @@ const Land = (() => {
     begin();
     hire();
     onHour?.(tint);
-    /* turn the land by hand; a short press sends the swarm there */
+    /* turn the land by hand; a short press opens a mountain */
     {
       const world = overlay.parentElement,
         loose = () => chosen < 0 && ((want.rise > 0.98 && want.ink < 0.02) || want.isle >= 0 || (want.rise < 0.02 && fly >= FLIGHT));
@@ -1440,14 +1433,13 @@ const Land = (() => {
       for (let t = 0; t < 9; t += 0.01) {
         const p = eye.map((v, i) => v + d[i] * t);
         if (Math.abs(p[0]) > X || Math.abs(p[2]) > Z || p[1] > ground(p[0], p[2])) continue;
-        /* a mountain opens its project; anywhere else, the swarm comes to have a look */
+        /* a mountain opens its project; anywhere else, the water answers */
         if (p[1] > SEA + 0.012) {
           const near = place.map(([a, b]) => Math.hypot(a - p[0], b - p[2])),
             i = near.indexOf(Math.min(...near));
           if (near[i] < 0.13 && !(lights && !lights.has(i))) return onPick(i);
         }
         if (!still) ripple = { x: p[0], z: p[2], t: performance.now() };
-        aim(target, [p[0], p[2]]);
         run();
         return;
       }
@@ -1480,7 +1472,6 @@ const Land = (() => {
       edges,
       /* rise 0 is the horizon and 1 the map; ink 0 is the sunset and 1 the drawing; neg draws it white on black */
       scene(s) {
-        if (s.stop >= 0 && s.stop !== want.stop) aim(s.stop);
         /* scrolling on puts the land back the way it was */
         /* from one island straight to another there is nothing to fly over */
         if (s.isle !== want.isle && s.isle >= 0 && rise < 0.1) snap = true;
@@ -1490,7 +1481,8 @@ const Land = (() => {
         if (still) run();
       },
       choose(i) {
-        if (i >= 0) aim(i);
+        if (i === HOME && i >= 0 && chosen !== i) release();
+        else if (i !== HOME) bees.length = 0;
         chosen = i;
         hover = -1;
         if (still) run();
@@ -1499,7 +1491,6 @@ const Land = (() => {
         lights = ids && new Set(ids);
         /* mountains without this skill sink into the sea */
         for (let k = 0; k < K; k++) grown[k] = !lights || lights.has(k) ? 1 : 0;
-        if (lights && !lights.has(target)) aim([...lights][0]);
         run();
       },
       time(k) {
@@ -1514,7 +1505,6 @@ const Land = (() => {
         if (v) {
           cancelAnimationFrame(raf);
           raf = 0;
-          gather();
         }
         /* turned on at the start of the page, the flight begins again */
         if (!v && !plain && want.rise < 0.02 && want.isle < 0 && want.ink < 0.5) {
