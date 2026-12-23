@@ -1210,14 +1210,17 @@
           stops = [
             ...(land ? [unit * 2.1] : []),
             ...scenes.map((e) => start(e) + unit * 1.6),
-            start(about),
+            /* far enough for the face to be complete */
+            start(about) + vh * 0.18,
             ...years.map((_, k) => start(path) + (tops.get(path)[1] - vh) * Math.min(1, (k + 0.2) / PATH)),
             start(index),
             start(contact) + vh * 0.5,
           ],
           stop = stops.find((v) => v > y + 24) ?? most,
-          long = [about, index].some((e) => y > start(e) - 24 && y < start(e) + tops.get(e)[1] - vh * 1.05);
-        heading.y = Math.min(most, long ? Math.min(stop, y + vh * 0.8) : stop);
+          long = [about, index].find((e) => y > start(e) - 24 && y < start(e) + tops.get(e)[1] - vh),
+          /* a long page ends with its last line at the bottom of the window, never half-way into the next */
+          foot = long ? start(long) + tops.get(long)[1] - vh : 0;
+        heading.y = Math.min(most, foot > y + vh * 0.1 ? Math.min(stop, y + vh * 0.8, foot) : stop);
         heading.at = now;
         scrollTo({ top: heading.y, behavior: still ? "instant" : "smooth" });
       }),

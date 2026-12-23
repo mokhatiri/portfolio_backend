@@ -1432,7 +1432,9 @@ const Land = (() => {
         d = unit([0, 1, 2].map((i) => x[i] * a + y[i] * b - z[i]));
       for (let t = 0; t < 9; t += 0.01) {
         const p = eye.map((v, i) => v + d[i] * t);
-        if (Math.abs(p[0]) > X || Math.abs(p[2]) > Z || p[1] > ground(p[0], p[2])) continue;
+        /* past the edge of the land there is only sea */
+        const far = Math.abs(p[0]) > X || Math.abs(p[2]) > Z;
+        if (p[1] > (far ? SEA : ground(p[0], p[2]))) continue;
         /* a mountain opens its project; anywhere else, the water answers */
         if (p[1] > SEA + 0.012) {
           const near = place.map(([a, b]) => Math.hypot(a - p[0], b - p[2])),
