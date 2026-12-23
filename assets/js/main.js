@@ -860,12 +860,45 @@
     .map((s) => `<button type="button" aria-pressed="false">${s}</button>`)
     .join("");
   $("#dock").onclick = (e) => {
+    if ($("#dock").classList.contains("held")) return;
     const b = e.target.closest("button");
     if (!b) return;
     const on = b.getAttribute("aria-pressed") !== "true";
     $$("#dock button").forEach((x) => x.setAttribute("aria-pressed", on && x === b));
     land?.light(on ? SKILLS[b.textContent].split(" ").map(at) : null);
   };
+
+  /* the skills row: arrows and dragging for a mouse, swiping for the rest */
+  {
+    const dock = $("#dock"),
+      [back, more] = $$(".slide");
+    const ends = () => {
+      back.hidden = dock.scrollLeft < 4;
+      more.hidden = dock.scrollLeft > dock.scrollWidth - dock.clientWidth - 4;
+    };
+    const slide = (way) =>
+      dock.scrollBy({ left: way * dock.clientWidth * 0.7, behavior: still ? "instant" : "smooth" });
+    back.onclick = () => slide(-1);
+    more.onclick = () => slide(1);
+    dock.addEventListener("scroll", ends, { passive: true });
+    new ResizeObserver(ends).observe(dock);
+    document.fonts?.ready.then(ends);
+    let from = null;
+    dock.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button === 0) from = { x: e.clientX, left: dock.scrollLeft };
+    });
+    addEventListener("pointermove", (e) => {
+      if (!from) return;
+      if (Math.abs(e.clientX - from.x) > 6) dock.classList.add("held");
+      if (dock.classList.contains("held")) dock.scrollLeft = from.left - (e.clientX - from.x);
+    });
+    for (const n of ["pointerup", "pointercancel"])
+      addEventListener(n, () => {
+        from = null;
+        /* after the click that ends a drag, so letting go doesn't pick a skill */
+        setTimeout(() => dock.classList.remove("held"));
+      });
+  }
 
   /* full list, with search */
   let field = -1;
