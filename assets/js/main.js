@@ -19,7 +19,6 @@
   const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
     stage = $("#top"),
     me = $(".me"),
-    name = $(".name"),
     foot = $(".foot"),
     after = $(".after"),
     world = $("#world"),
@@ -43,7 +42,14 @@
     onPick: (i) => open(i),
     ids: IDS,
     calm: still,
-    onView(up, near, radius, { hz, sunX, sunY, lens, isle }) {
+    name: "Mohammed Khatiri",
+    /* the stars have written it, so the small one can go */
+    onName: () => me.classList.add("written"),
+    onLand() {
+      marked = "";
+      onScroll();
+    },
+    onView(up, near, radius, { hz, sunX, sunY, lens, isle, named }) {
       const ink = clamp(radius / (Math.hypot(innerWidth, innerHeight) * 0.5)),
         neg = world.classList.contains("neg");
       skyBox.style.transform = `translateY(${hz.toFixed(1)}px)`;
@@ -54,10 +60,6 @@
       $("#tags").classList.toggle("ink", ink > 0.45);
       const shore = isle < 0 && !neg;
       layer(me, shore ? clamp(1 - up * 3.4 - near * 3) : 0);
-      layer(name, shore ? clamp(1.5 - up * 2.4 - near * 4) : 0);
-      name.style.transform = `translateY(${(up * 62).toFixed(2)}vh)`;
-      /* the mountains get their names once mine has gone */
-      const named = isle >= 0 ? 1 : Math.max(clamp(up * 4 - 1.1), clamp(near * 3));
       $("#tags").style.setProperty("--named", named.toFixed(3));
       $("#tags").style.visibility = named > 0.01 ? "" : "hidden";
       layer(foot, clamp((up - 0.6) * 3) * clamp(1 - ink * 5));
@@ -115,6 +117,8 @@
     vh = innerHeight;
     vw = document.documentElement.clientWidth;
     unit = scenes[0].offsetHeight / 4.5;
+    const foot = $(".foot");
+    base.foot = foot.offsetHeight - foot.firstElementChild.offsetTop;
     for (const e of [...scenes, about, path, index, contact, ...$$(".t")])
       tops.set(e, [e.getBoundingClientRect().top + scrollY, e.offsetHeight]);
     track.span = track.scrollWidth - vw;
@@ -143,9 +147,9 @@
       ink: 0,
       neg: 0,
       pan: 0,
-      lift: small() ? 0.5 : 0.3,
-      shift: 0.12,
-      drop: small() ? -0.14 : 0.14,
+      lift: 1,
+      shift: 0,
+      drop: 0,
       quiet: false,
     };
   let shown = 0;
@@ -155,11 +159,11 @@
     const isle = parts.indexOf(parts.findLast((p) => scenes.indexOf(p) <= scenes.indexOf(e))),
       spot = at(e.id),
       state = isle + "," + spot + here0.classList.contains("light");
-    if (state === marked || !land) return;
+    if (state === marked || !land?.coast) return;
     marked = state;
     here0.lastElementChild.textContent = F[isle];
     const c = here0.firstElementChild,
-      { NX, NZ, X, Z, h, place } = land.coast,
+      { NX, NZ, X, Z, y: h, place } = land.coast,
       wide = X > Z;
     c.width = wide ? 132 : 60;
     c.height = wide ? 76 : 104;
@@ -169,7 +173,7 @@
       land0 = (x, y) => {
         const i = Math.round((x / (c.width - 1)) * (NX - 1)),
           j = Math.round((y / (c.height - 1)) * (NZ - 1));
-        return h[j * NX + i] > 0.31;
+        return h[j * NX + i] > 0.002;
       };
     for (let y = 1; y < c.height - 1; y++)
       for (let x = 1; x < c.width - 1; x++) {
@@ -219,6 +223,7 @@
                 ? $("#work")
                 : null;
     nav.classList.toggle("bw", s > 3.52);
+    nav.classList.toggle("sun", s < 0.9);
     /* black letters on white pages, white on black: worked out here, because blending the two fails in Safari */
     const paper = (at) => {
       if (y >= end - at) return false;
@@ -270,7 +275,7 @@
         neg: 1,
         pan: 0.5 - p * 0.6,
         shift: 0,
-        lift: base.lift + 0.16 - p * 0.12,
+        lift: 1.3 - p * 0.1,
         drop: small() ? 0.06 : vh <= 480 ? 0.86 : 0.46,
         quiet: true,
         isle: -1,
@@ -282,7 +287,8 @@
         ink: 1,
         neg: front.firstElementChild.className === "k" ? 1 : 0,
         shift: 0,
-        drop: small() ? -0.16 : vh <= 480 ? 0.32 : 0.27,
+        /* the mountain of Nous is the tallest, so its island stands lower under the title */
+        drop: (small() ? -0.16 : vh <= 480 ? 0.32 : 0.27) + (isle === 1 ? 0.2 : 0),
         isle,
         round: ROUND[isle] + (still ? 0 : (along / (NEXT + COME) - 0.5) * 0.7),
       });
@@ -298,7 +304,7 @@
         ink: still ? Math.round(ink) : ink,
       });
     }
-    if (!onPart && !last && s > 6.25) for (const e of [me, name, title]) layer(e, 0);
+    if (!onPart && !last && s > 6.25) for (const e of [me, title]) layer(e, 0);
     if (onPart) {
       if (title.dataset.i !== String(isle)) {
         title.dataset.i = isle;

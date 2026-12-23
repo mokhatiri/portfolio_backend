@@ -23,7 +23,6 @@
   <body>
     <div id="world">
       <div class="sky"><i></i></div>
-      <p class="name" aria-hidden="true"><span>Mohammed</span> <span>Khatiri</span></p>
       <div class="paper"></div>
       <p class="title" aria-hidden="true"></p>
       <canvas id="gl" aria-hidden="true"></canvas><canvas id="over" aria-hidden="true"></canvas>
@@ -39,14 +38,13 @@
       <div class="stage" id="top">
         <div class="view">
           <div class="me">
-            <h1 class="unseen">Mohammed Khatiri</h1>
-            <p class="role">
-              <img src="assets/img/mohammed.jpg" width="200" height="200" alt="" />
-              <span
-                >Computer science student at UM6P, Morocco. I build AI that has to show its evidence.
-                <b>Looking for an internship, June to September 2027.</b></span
-              >
-            </p>
+            <div class="role">
+              <h1>Mohammed Khatiri</h1>
+              <p>
+                Computer science student at UM6P, Morocco. I build AI that has to show its evidence.
+                <b>Looking for an internship, June to September 2027.</b>
+              </p>
+            </div>
             <div class="go">
               <a class="btn" href="#map">Explore<span> the map</span></a
               ><a class="btn two" href="assets/CV_MOHAMMED_KHATIRI_english.pdf" target="_blank" rel="noopener"
@@ -62,7 +60,7 @@
               </p>
               <div class="tune">
                 <label
-                  >Time of day <input id="hour" type="range" min="0" max="100" value="70" aria-label="Time of day"
+                  >Time of day <input id="hour" type="range" min="0" max="100" value="36" aria-label="Time of day"
                 /></label>
                 <button class="flip" type="button">Turn off 3D</button>
               </div>
@@ -622,6 +620,8 @@
       </style></noscript
     >
     <script src="assets/js/projects.js"></script>
+    <script src="assets/js/terrain.js"></script>
+    <script src="assets/js/paint.js"></script>
     <script src="assets/js/land.js"></script>
     <script src="assets/js/main.js"></script>
   </body>
