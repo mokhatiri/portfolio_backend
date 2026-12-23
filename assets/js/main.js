@@ -1069,67 +1069,6 @@
     onScroll();
   };
   refresh();
-  /* A short breath at the map, the ink map and each scene. However hard the wheel is spun, the page stops there
-     for a moment and then lets go. Only for wheel and touch: links, keys and the scroll bar are never held. */
-  const HOLD = 900,
-    HOLD_MAX = 1700;
-  let driver = "",
-    finger = false,
-    before = scrollY,
-    hold = null,
-    lastWheel = { t: 0, d: 0 };
-  const gates = () => [
-    ...(land ? [unit * 1.45, unit * (INK[1] + 0.06)] : []),
-    ...scenes.map((e) => start(e) + unit * (COME + ACT + 0.05)),
-    ...years.slice(1).map((_, k) => start(path) + ((tops.get(path)[1] - vh) * (k + 1.04)) / PATH),
-  ];
-  const release = () => (hold = null);
-  addEventListener(
-    "wheel",
-    (e) => {
-      const t = performance.now(),
-        d = Math.abs(e.deltaY);
-      driver = "wheel";
-      /* a trackpad keeps coasting after the fingers leave: small, fast, fading steps. Wait those out too. */
-      if (hold && d < 60 && d <= lastWheel.d && t - lastWheel.t < 90)
-        hold.until = Math.max(hold.until, Math.min(hold.from + HOLD_MAX, t + 120));
-      if (hold && e.deltaY < 0) release();
-      lastWheel = { t, d };
-    },
-    { passive: true },
-  );
-  addEventListener("touchstart", () => ((driver = "touch"), (finger = true)), { passive: true });
-  for (const n of ["touchend", "touchcancel"]) addEventListener(n, () => (finger = false), { passive: true });
-  for (const n of ["keydown", "click", "mousedown"])
-    addEventListener(n, () => ((driver = ""), release()), { capture: true });
-  const pin = () => {
-    if (Math.abs(scrollY - hold.at) > 1) scrollTo({ top: hold.at, behavior: "instant" });
-    before = hold.at;
-  };
-  const breathe = () => {
-    const t = performance.now(),
-      y = scrollY;
-    if (hold && (t > hold.until || y < hold.at - vh * 0.5)) release();
-    if (hold) return pin();
-    if (driver && !still && current < 0 && y > before && y - before < vh * 3) {
-      const at = gates().find((g) => before < g - 2 && y >= g - 2);
-      if (at) {
-        hold = {
-          at: Math.round(at),
-          from: t,
-          until: t + (land && Math.abs(at - unit * (INK[1] + 0.06)) < 2 ? 1700 : HOLD),
-        };
-        if (driver === "touch" && !finger) {
-          /* stops a flick that is still coasting */
-          document.documentElement.style.overflow = "hidden";
-          setTimeout(() => (document.documentElement.style.overflow = ""), 60);
-        }
-        return pin();
-      }
-    }
-    before = y;
-  };
-
   let wait = 0,
     when = 0;
   const glide = (t) => {
@@ -1146,7 +1085,6 @@
   addEventListener(
     "scroll",
     () => {
-      breathe();
       if (!wait) {
         when = 0;
         wait = requestAnimationFrame(glide);
@@ -1168,7 +1106,7 @@
       top: (e === stage ? 0 : start(e)) + part * (e === stage ? unit : tops.get(e)[1]),
       behavior: "instant",
     });
-    before = shown = scrollY;
+    shown = scrollY;
     onScroll();
   });
   document.fonts?.ready.then(refresh);
