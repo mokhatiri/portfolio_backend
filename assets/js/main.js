@@ -10,6 +10,7 @@
     clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
     stage = $("#top"),
     me = $(".me"),
+    name = $(".name"),
     foot = $(".foot"),
     after = $(".after"),
     world = $("#world"),
@@ -32,6 +33,12 @@
       $(".paper").style.clipPath = `circle(${radius}px)`;
       $("#tags").classList.toggle("ink", ink > 0.45);
       layer(me, clamp(1 - up * 3.4 - near * 3));
+      layer(name, world.classList.contains("neg") ? 0 : clamp(1.5 - up * 2.4 - near * 4));
+      name.style.transform = `translateY(${(up * 62).toFixed(2)}vh)`;
+      /* the mountains get their names once mine has gone */
+      const named = Math.max(clamp(up * 4 - 1.1), clamp(near * 3));
+      $("#tags").style.setProperty("--named", named.toFixed(3));
+      $("#tags").style.visibility = named > 0.01 ? "" : "hidden";
       layer(foot, clamp((up - 0.6) * 3) * clamp(1 - ink * 5));
       layer(after, world.classList.contains("neg") ? 0 : clamp(ink * 3 - 1.6));
     },
@@ -88,8 +95,8 @@
       neg: 0,
       pan: 0,
       lift: small() ? 0.74 : 0.5,
-      shift: 0.36,
-      drop: 0,
+      shift: 0.12,
+      drop: small() ? -0.2 : 0.1,
       quiet: false,
     };
   let shown = 0;
@@ -144,7 +151,7 @@
         drop: small() ? 0.06 : 0.46,
         quiet: true,
       });
-    } else land?.scene({ ...base, rise: clamp(s / UP), ink: clamp((s - INK[0]) / (INK[1] - INK[0])) });
+    } else land?.scene({ ...base, drop: base.drop * (1 - soft(clamp(s / UP))), rise: clamp(s / UP), ink: clamp((s - INK[0]) / (INK[1] - INK[0])) });
     /* scenes */
     let now = null;
     document.body.style.setProperty(
@@ -1093,6 +1100,8 @@
   let wait = 0,
     when = 0;
   const glide = (t) => {
+    /* never far behind the scroll: past that, the old scene has left and the land would show through */
+    if (Math.abs(scrollY - shown) <= vh * 3) shown = clamp(shown, scrollY - vh * 0.6, scrollY + vh * 0.6);
     const d = scrollY - shown,
       dt = Math.min(50, t - when || 16);
     when = t;

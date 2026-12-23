@@ -23,6 +23,7 @@
   <body>
     <div id="world">
       <div class="sky"></div>
+      <p class="name" aria-hidden="true"><span>Mohammed</span> <span>Khatiri</span></p>
       <div class="paper"></div>
       <canvas id="gl" aria-hidden="true"></canvas><canvas id="over" aria-hidden="true"></canvas>
       <div id="tags"></div>
@@ -36,14 +37,13 @@
       <div class="stage" id="top">
         <div class="view">
           <div class="me">
-            <img src="assets/img/mohammed.jpg" width="200" height="200" alt="Mohammed Khatiri" />
-            <h1>Mohammed Khatiri</h1>
+            <h1 class="unseen">Mohammed Khatiri</h1>
             <p class="role">
-              Computer science student at UM6P, Morocco, working on AI and the systems under it.
-            </p>
-            <p class="soft">
-              I build AI that has to show its evidence, and software that keeps running when part of it fails.
-              I'm looking for an internship from June to September 2027.
+              <img src="assets/img/mohammed.jpg" width="200" height="200" alt="" />
+              <span
+                >Computer science student at UM6P, Morocco. I build AI that has to show its evidence.
+                <b>Looking for an internship, June to September 2027.</b></span
+              >
             </p>
             <div class="go">
               <a class="btn" href="#map">Explore the map</a
@@ -345,7 +345,7 @@
         <div>
           <div class="track">
             <div class="year">
-              <b class="word1">Scratch</b>
+              <b class="word1" data-ink="Scratch">Scratch</b>
               <h3>Blocks first.</h3>
               <p class="plain">
                 Primary school, fifth or sixth year. My first programs were coloured blocks snapped together.
@@ -353,14 +353,14 @@
               </p>
             </div>
             <div class="year">
-              <b>2020</b>
+              <b data-ink="2020">2020</b>
               <h3>Then typed code.</h3>
               <p class="plain">
                 A Java course and a C++ course, while still at school. In July I opened my GitHub account.
               </p>
             </div>
             <div class="year">
-              <b>2021</b>
+              <b data-ink="2021">2021</b>
               <h3>Machines that learn, and how to break in.</h3>
               <p class="plain">
                 My first course in machine learning. The same year I joined Hack The Box, where you practise
@@ -368,7 +368,7 @@
               </p>
             </div>
             <div class="year">
-              <b>2022</b>
+              <b data-ink="2022">2022</b>
               <h3>Maths and circuits.</h3>
               <p class="plain">
                 Oujda, Lycée Technique Maghreb Arabe. Mathematical sciences, and a course in digital
@@ -377,7 +377,7 @@
               </p>
             </div>
             <div class="year">
-              <b>2023</b>
+              <b data-ink="2023">2023</b>
               <h3>Computer science, for real.</h3>
               <p class="plain">
                 Benguerir. I start a five-year engineer's degree at UM6P, with a minor in AI and big data.
@@ -385,7 +385,7 @@
               </p>
             </div>
             <div class="year">
-              <b>2024</b>
+              <b data-ink="2024">2024</b>
               <h3>Everything by hand.</h3>
               <p class="plain">
                 Lists, heaps, trees and graph search, written from zero in C and Python. Then things you can
@@ -398,7 +398,7 @@
               >
             </div>
             <div class="year">
-              <b>2025</b>
+              <b data-ink="2025">2025</b>
               <h3>Bigger things, often with others.</h3>
               <p class="plain">
                 A social site for developers. A small cloud simulator in C++. A robot controller that comes
@@ -410,7 +410,7 @@
               ><button class="link" type="button" data-i="terrain">Swarm</button>
             </div>
             <div class="year">
-              <b>2026</b>
+              <b data-ink="2026">2026</b>
               <h3>Then real servers, and real rules.</h3>
               <p class="plain">
                 A database that survives crashes. From February, a pipeline that secures Linux servers at
@@ -423,7 +423,7 @@
               ><button class="link" type="button" data-i="nous">Nous</button>
             </div>
             <div class="year">
-              <b>2027</b>
+              <b data-ink="2027">2027</b>
               <h3>This one is still empty.</h3>
               <p class="plain">
                 I'm looking for an internship from June to September, in AI or systems, in Morocco or abroad.
@@ -455,7 +455,6 @@
             <i data-y="7">RAG</i>
             <i data-y="7">AI agents</i>
             <i data-y="7">Compilers</i>
-            <i data-y="8">Your problem?</i>
           </p>
         </div>
       </section>

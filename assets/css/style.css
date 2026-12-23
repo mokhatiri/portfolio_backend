@@ -206,46 +206,64 @@ main input {
   height: 100svh;
   overflow: hidden;
 }
+/* the name stands in the sky, behind the mountains, and sets like the sun when the page moves */
+#world .name {
+  inset: max(10.5vh, 58px) 0 auto;
+  height: auto;
+  padding: 0 calc(var(--pad) * 0.86);
+  text-align: center;
+  white-space: nowrap;
+  font-size: min(11.7vw, 34vh);
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  font-weight: 760;
+  color: #ffe9d6;
+  will-change: transform;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .me {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 56%;
-  padding: 64px 12vw 24px var(--pad);
+  inset: auto 0 0;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--page) 94%, transparent) 42%,
-    color-mix(in srgb, var(--page) 55%, transparent) 72%,
-    transparent
-  );
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 6vw;
+  padding: 110px var(--pad) 34px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--page) 86%, transparent) 62%);
+}
+.me .role {
+  display: flex;
+  align-items: center;
+  gap: 18px;
 }
 .me img {
-  display: block;
   flex: none;
-  width: clamp(110px, 20vh, 180px);
+  width: clamp(64px, 6.4vw, 104px);
   height: auto;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 50%;
 }
-.me h1 {
-  font-size: clamp(44px, 5.6vw, 96px);
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-  font-weight: 660;
-  margin: 22px 0 14px;
-}
 .me .role {
-  font-size: clamp(19px, 1.6vw, 24px);
-  line-height: 1.35;
+  max-width: 38em;
+  font-size: clamp(18px, 1.6vw, 27px);
+  line-height: 1.4;
   font-weight: 580;
+  text-wrap: pretty;
 }
-.me .soft {
-  margin-top: 12px;
-  max-width: 31em;
+.me .role b {
+  font-weight: inherit;
+  color: var(--hot);
+}
+.me .go {
+  flex: none;
+  margin: 0;
 }
 .go {
   display: flex;
@@ -550,9 +568,11 @@ main input {
 .scene > div > * {
   opacity: var(--say, 1);
 }
-.after span,
-#tags {
+.after span {
   opacity: var(--map, 1);
+}
+#tags {
+  opacity: calc(var(--map, 1) * var(--named, 1));
 }
 .scene.live > div {
   pointer-events: auto;
@@ -961,8 +981,9 @@ main input {
   font-size: min(9.4vw, 16vh);
 }
 #agentic-rag .bang span {
-  color: transparent;
-  -webkit-text-stroke: 2px #000;
+  color: #fff;
+  -webkit-text-stroke: 3.5px #000;
+  paint-order: stroke fill;
   transition: color 0.3s;
 }
 #agentic-rag .bang .lit {
@@ -1063,8 +1084,9 @@ main input {
   letter-spacing: -0.06em;
   font-weight: 840;
   white-space: nowrap;
-  color: transparent;
-  -webkit-text-stroke: 2px #fff;
+  color: #000;
+  -webkit-text-stroke: 3.5px #fff;
+  paint-order: stroke fill;
   transition:
     color 0.12s,
     translate 0.5s cubic-bezier(0.3, 0, 0.8, 0.4),
@@ -1201,22 +1223,31 @@ main input {
   font-size: var(--n);
   height: calc(var(--n) * 0.92);
   line-height: 0.8;
-  letter-spacing: -0.075em;
+  letter-spacing: -0.025em;
   font-weight: 860;
   margin-left: -0.03em;
-  color: transparent;
-  -webkit-text-stroke: 2px var(--text);
-  background: linear-gradient(var(--text), var(--text)) 0 0 / calc(var(--f, 0) * 100%) 100% no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
+  /* outline first, then the page colour on top, so no line shows inside a digit */
+  position: relative;
+  color: var(--page);
+  -webkit-text-stroke: 4px var(--text);
+  paint-order: stroke fill;
   padding: 0.05em 0.08em 0.05em 0;
   width: max-content;
 }
 .year:last-child {
   width: 100vw;
 }
+/* the same word in solid ink, uncovered from the left */
+.year b::after {
+  content: attr(data-ink);
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  color: var(--text);
+  clip-path: inset(-10% calc(100% - var(--f, 0) * 100%) -10% -5%);
+}
 .year .word1 {
-  font-size: min(19.5vw, calc(52svh - 90px));
+  font-size: min(19.5vw, calc(44svh - 72px));
   line-height: 1.2;
 }
 .year h3 {
@@ -1475,27 +1506,21 @@ main input {
     padding: 0 5px;
     font-size: 15.5px;
   }
+  #world .name {
+    inset: 62px 0 auto;
+    text-align: left;
+    padding: 0 calc(var(--pad) * 0.8);
+    font-size: min(18.3vw, 17vh);
+    line-height: 0.9;
+  }
+  .name span {
+    display: block;
+  }
   .me {
-    inset: 0;
-    width: auto;
-    justify-content: flex-start;
-    padding: 70px var(--pad) 0;
-    background: linear-gradient(color-mix(in srgb, var(--page) 88%, transparent) 52%, transparent 74%);
-  }
-  .me h1 {
-    font-size: 13.6vw;
-    margin: 12px 0 8px;
-  }
-  .me img {
-    width: min(108px, 13svh);
-  }
-  .me .role {
-    font-size: 18px;
-  }
-  .me .soft {
-    font-size: 16px;
-    line-height: 1.42;
-    margin-top: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 90px var(--pad) 22px;
   }
   .go {
     margin-top: 14px;
@@ -1618,7 +1643,7 @@ main input {
     font-size: min(17.6vw, 12vh);
     margin: 0.1em 0;
     padding-left: 0;
-    -webkit-text-stroke-width: 1.5px;
+    -webkit-text-stroke-width: 3px;
   }
   #about {
     display: flex;
@@ -1664,36 +1689,31 @@ main input {
 }
 /* tablet held upright: the introduction sits above the land, as on a phone */
 @media (min-width: 761px) and (max-aspect-ratio: 4/5) {
+  #world .name {
+    text-align: left;
+    font-size: 18.5vw;
+    line-height: 0.9;
+  }
+  .name span {
+    display: block;
+  }
   .me {
-    inset: 0;
-    width: auto;
-    justify-content: flex-start;
-    padding: 90px 22vw 0 var(--pad);
-    background: linear-gradient(color-mix(in srgb, var(--page) 88%, transparent) 48%, transparent 72%);
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 /* phone held sideways: everything a size smaller, so a scene still fits in one look */
 @media (max-height: 480px) and (min-width: 560px) {
+  #world .name {
+    top: 40px;
+  }
   .me {
-    width: 62%;
-    padding: 12px 8vw 8px var(--pad);
+    padding: 50px var(--pad) 12px;
   }
-  .me img {
-    width: 64px;
-  }
-  .me h1 {
-    font-size: 30px;
-    white-space: nowrap;
-    margin: 6px 0 4px;
-  }
-  .me .role,
-  .me .soft {
-    font-size: 15px;
-    line-height: 1.35;
-    margin-top: 4px;
+  .me .role {
+    font-size: 16px;
   }
   .me .go {
-    margin-top: 10px;
     flex-wrap: nowrap;
     white-space: nowrap;
   }
@@ -1702,9 +1722,6 @@ main input {
   }
   .foot {
     padding: 14px 0 8px;
-  }
-  .me .soft {
-    font-size: 14px;
   }
   .scene > div {
     padding-top: 50px;
@@ -1768,6 +1785,18 @@ main input {
   .year h3 {
     font-size: 22px;
     margin: 8px 0 4px;
+  }
+}
+/* the smallest phones: the island names would run into the menu */
+@media (max-width: 759px) and (max-height: 700px) {
+  #tags em {
+    display: none;
+  }
+}
+/* small phones: only this year's skills, so the line never reaches the text */
+@media (max-width: 759px) and (max-height: 760px) {
+  .grown .has:not(.new) {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -395,14 +395,23 @@ window.PROJECTS = [
     name: "Ball and plate",
     field: 2,
     size: 0.6,
-    state: "active",
+    state: "done",
     year: 2026,
     tools: ["Python", "Control theory", "Hardware"],
-    say: "A plate that tilts to keep a ball in place, built by our team on a Raspberry Pi.",
+    result: ["1 to 1.5 mm", "typical error while holding the ball still"],
+    say: "A plate that tilts to keep a ball in place, built by our team of four on a Raspberry Pi.",
     story: [
       [
-        "Where it stands",
-        "We share the build, the wiring, the model and the software. The ball doesn't balance yet, and this page will say so when it does.",
+        "How it works",
+        "A camera above the plate finds the ball 60 times a second. A Raspberry Pi works out the tilt, and two small motors move the plate.",
+      ],
+      [
+        "What was hard",
+        "Everything happens 75 milliseconds late, and the plate warped halfway through. We measured both and corrected for them.",
+      ],
+      [
+        "What came out",
+        "It holds the ball in place, and follows a circle, a figure of eight or a path you draw. On a 50 mm circle it stayed within about 4 mm on the flat plate, and 7 mm once the plate had warped. Most of these come from single runs of 15 to 25 seconds.",
       ],
     ],
   },
