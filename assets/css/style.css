@@ -1611,7 +1611,21 @@ html:not(.calm) .me .down svg {
   gap: 6vh 3.4vw;
   margin-top: 14vh;
 }
+/* the 3D thing stands behind its title; without 3D there is no gap either */
+.thing {
+  display: none;
+}
+.things .thing {
+  display: block;
+  width: 116%;
+  height: clamp(220px, 20.5vw, 430px);
+  margin: 0 -8% calc(-0.9 * clamp(30px, 3vw, 58px));
+}
+.things .rest {
+  margin-top: 3vh;
+}
 .rest h3 {
+  position: relative;
   font-size: clamp(30px, 3vw, 58px);
   line-height: 1;
   letter-spacing: -0.045em;

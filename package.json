@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "land": "node tools/land.mjs",
-    "check": "node --check assets/js/projects.js && node --check assets/js/terrain.js && node --check assets/js/paint.js && node --check assets/js/land.js && node --check assets/js/main.js && node --check api/chat.js && node --check api/contact.js && node --check api/profile.js"
+    "check": "node --check assets/js/projects.js && node --check assets/js/terrain.js && node --check assets/js/paint.js && node --check assets/js/land.js && node --check assets/js/main.js && node --check assets/js/things.js && node --check api/chat.js && node --check api/contact.js && node --check api/profile.js"
   },
   "engines": {
     "node": ">=20"
