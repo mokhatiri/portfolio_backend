@@ -1589,7 +1589,7 @@ html:not(.calm) .me .down svg {
   color: var(--page);
 }
 
-/* off the job: questions that turn over to their answers, and the rest */
+/* off the job */
 #off {
   position: relative;
   padding: 16vh var(--pad) 22vh;
@@ -1604,58 +1604,6 @@ html:not(.calm) .me .down svg {
   line-height: 1.35;
   font-weight: 560;
   margin: 4vh 0 5vh;
-}
-.asked li {
-  border-top: 2px solid var(--text);
-}
-.asked li:last-child {
-  border-bottom: 2px solid var(--text);
-}
-.asked button {
-  display: grid;
-  width: 100%;
-  padding: 0;
-  overflow: hidden;
-  overflow: clip;
-  text-align: left;
-  color: inherit;
-  background: none;
-  border: 0;
-  cursor: pointer;
-  font: inherit;
-  font-size: clamp(25px, 3.5vw, 66px);
-  line-height: 1.06;
-  letter-spacing: -0.04em;
-  font-weight: 760;
-}
-.asked span {
-  grid-area: 1 / 1;
-  display: flex;
-  align-items: center;
-  padding: 0.42em 0.1em;
-  transition:
-    translate 0.5s cubic-bezier(0.7, 0, 0.2, 1),
-    padding 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
-    visibility 0.5s;
-}
-.asked .a {
-  background: var(--text);
-  color: var(--page);
-  padding-inline: 0.5em;
-  translate: 0 101%;
-  visibility: hidden;
-}
-.asked [aria-expanded="true"] .a {
-  translate: 0 0;
-  visibility: visible;
-}
-.asked [aria-expanded="true"] span:first-child {
-  translate: 0 -101%;
-}
-@media (hover: hover) {
-  .asked button:hover span:first-child {
-    padding-left: 0.5em;
-  }
 }
 .rest {
   display: grid;

@@ -1132,11 +1132,6 @@
     walk(p);
   });
 
-  /* the questions: a press turns the row over to its answer, a second one turns it back */
-  $$(".asked button").forEach(
-    (b) => (b.onclick = () => b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true")),
-  );
-
   /* email: letters get heavier near the mouse */
   {
     const m = $(".mail");
