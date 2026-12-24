@@ -146,16 +146,13 @@
   let live = null,
     seenY = 0;
   const start = (e) => tops.get(e)[0],
-    /* where the face is complete, counted from the top of About. On a narrow screen the photo stands above the text
-       and scrolls away with it, so there it is complete as soon as all of it is in view */
-    whole = () => {
-      const c = $(".face");
-      return c.clientWidth < about.clientWidth * 0.75
-        ? vh * 0.1
-        : Math.min(0, c.parentNode.offsetTop + c.clientHeight - vh * 0.92);
+    /* 0 while the photo stands, 1 once it has gone: it starts as its top edge nears the top of the screen on the way down */
+    leaving = (y) => {
+      const pic = $(".face").parentNode,
+        h = pic.clientHeight,
+        beside = pic.clientWidth < about.clientWidth * 0.75;
+      return clamp(((y - start(about) - (beside ? about.offsetHeight - h : pic.offsetTop / 4)) / h - 0.02) / 0.62);
     },
-    /* where the menu and the arrows stop in About, with the whole face on the screen */
-    faced = () => start(about) + Math.max(0, whole() + vh * 0.08),
     base = {
       rise: 0,
       ink: 0,
@@ -385,7 +382,7 @@
     /* about: words light up as they are read */
     if (y > start(about) - vh && y < start(path)) {
       words.forEach((w) => w.classList.toggle("lit", still || tops.get(w)[0] - y < vh * 0.72));
-      face(clamp((y - start(about) - whole()) / (vh * 0.85) + 1));
+      face(still ? 0 : leaving(y));
     }
   }
 
@@ -976,18 +973,13 @@
       g = c.getContext("2d"),
       im = new Image(),
       photo = new Image(),
-      N = small() ? 64 : 84,
-      WAIT = 900,
-      TURN = 1700;
+      N = small() ? 64 : 84;
     let dots = [],
-      since = 0,
-      timer = 0,
       open = 0,
       W = 0,
       H = 0,
-      k = 0,
       busy = 0,
-      shown = -1,
+      gone = 0,
       mx = -999,
       my = -999;
     im.onload = () => {
@@ -1012,9 +1004,9 @@
           wait: Math.random() * 0.35 + (0.35 * ((i / N) | 0)) / N,
           ink: `rgb(${d[i * 4]},${d[i * 4 + 1]},${d[i * 4 + 2]})`,
         }));
-      shown = -1;
-      onScroll();
+      ask();
     };
+    photo.onload = () => ask();
     im.src = "assets/img/mohammed.jpg";
     photo.src = "assets/img/portrait.jpg";
     const draw = () => {
@@ -1029,14 +1021,17 @@
       const u = Math.min(W * 1.02, H * 0.92) / N,
         ox = (W - u * N) / 2,
         oy = (H - u * N) / 2,
-        out = (1 - k) ** 2,
+        /* scrolling down past it, the photo turns into dots first, then they drift apart and shrink to nothing */
+        drift = clamp((gone - 0.45) / 0.55),
+        size = 1 - drift ** 1.5,
+        out = drift ** 2 * 0.8,
         R = u * 11;
       let moving = false;
       g.setTransform(d, 0, 0, d, 0, 0);
       g.clearRect(0, 0, W, H);
-      /* how far the dots have turned into the photo */
+      /* 1 is the photo, 0 is the dots */
       const ready = photo.complete && photo.naturalWidth > 0,
-        turn = !ready || !since ? 0 : still ? 1 : clamp((performance.now() - since) / TURN),
+        turn = ready ? 1 - clamp(gone / 0.45) : 0,
         near = mx > ox && mx < ox + u * N && my > oy && my < oy + u * N ? 1 : 0;
       open += (near - open) * (still ? 1 : 0.16);
       if (Math.abs(near - open) < 0.01) open = near;
@@ -1054,7 +1049,7 @@
         g.globalAlpha = clamp((turn - 0.66) / 0.34);
         g.drawImage(photo, ox, oy, u * N, u * N);
         g.globalAlpha = 1;
-        ask();
+        if (moving) ask();
         return;
       }
       if (turn === 1) {
@@ -1086,7 +1081,7 @@
           x += (dx / (q || 1)) * e.p;
           y += (dy / (q || 1)) * e.p;
         }
-        const r = e.r * u;
+        const r = e.r * u * size;
         g.moveTo(x + r, y);
         g.arc(x, y, r, 0, 7);
       }
@@ -1097,19 +1092,9 @@
     const ask = () => {
       if (!busy) busy = requestAnimationFrame(draw);
     };
-    face = (p) => {
-      if (p !== shown) {
-        shown = k = still ? 1 : p;
-        /* the face stands for a moment before it turns into the photo; scrolling back up brings the dots back */
-        if (k > 0.985 && !timer)
-          timer = setTimeout(() => {
-            since = performance.now();
-            ask();
-          }, WAIT);
-        else if (k < 0.8 && timer) {
-          clearTimeout(timer);
-          timer = since = 0;
-        }
+    face = (l) => {
+      if (l !== gone) {
+        gone = l;
         ask();
       }
     };
@@ -1195,7 +1180,7 @@
         : h === "#work"
           ? start(scenes[0]) + unit * 1.5
           : h === "#about"
-            ? faced()
+            ? start(about)
             : h === "#contact"
               ? start(contact) + vh * 0.5
               : start($(h)) + ($(h).classList.contains("scene") ? unit * 1.6 : 0)
@@ -1220,8 +1205,7 @@
           stops = [
             ...(land ? [unit * 2.1] : []),
             ...scenes.map((e) => start(e) + unit * 1.6),
-            /* far enough for the face to be complete */
-            faced(),
+            start(about),
             ...years.map((_, k) => start(path) + (tops.get(path)[1] - vh) * Math.min(1, (k + 0.2) / PATH)),
             start(index),
             start(contact) + vh * 0.5,
