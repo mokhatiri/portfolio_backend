@@ -1,7 +1,7 @@
 "use strict";
-/* five small 3D things behind the titles in "Nobody asked.": a tagine, headphones, a screen, a book and a pool.
+/* four small 3D things behind the titles in "Nobody asked.": a tagine, headphones, a screen and a pool.
    Each is drawn very small with real light and depth, then that little picture is printed in dots, like the photo.
-   One hidden WebGL canvas serves them all; they only move while they are on the screen */
+   One hidden WebGL canvas serves all four; they only move while they are on the screen */
 {
   const slots = [...document.querySelectorAll(".thing")],
     root = document.documentElement,
@@ -113,16 +113,6 @@
       }
       return o;
     },
-    /* one leaf of a book, flat; it is bent while drawing */
-    leaf = (n = 18) => {
-      const o = [],
-        at = (u, v) => [
-          [u, 0, v],
-          [0, 1, 0],
-        ];
-      for (let i = 0; i < n; i++) quad(o, [at(i / n, -1), at(i / n, 1), at((i + 1) / n, 1), at((i + 1) / n, -1)]);
-      return o;
-    },
     arc = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n)),
     shapeList = () => ({
       ball: lathe(
@@ -164,12 +154,11 @@
       soft: ring(0.4, 0.19, 0, TAU, 36),
       wave: ring(1, 0.045, 0, TAU, 48, 8),
       pool: pool(),
-      leaf: leaf(),
     });
 
   const VERT = `#version 300 es
   layout(location=0) in vec3 p; layout(location=1) in vec3 n;
-  uniform mat4 view, model; uniform vec4 lens; uniform float kind, t, hit; uniform vec2 bend;
+  uniform mat4 view, model; uniform vec4 lens; uniform float kind, t, hit;
   out vec3 at, nn, eye; out float lean;
   /* the height of the water, and how it leans */
   vec3 sea(vec2 q){
@@ -180,8 +169,6 @@
   void main(){
     vec3 q = p, m = n; lean = -9.;
     if(kind > 2.5 && kind < 3.5){ vec3 s = sea(p.xz); if(p.y > .5) q.y += s.x*2.6; if(n.y > .5){ m = normalize(vec3(-s.y*1.5, 1., -s.z*1.5)); lean = s.y*.8 - s.z*.6; } }
-    /* a leaf starts at the spine at one angle and curls on from there */
-    if(kind > 5.5){ float c = bend.y, f = bend.x + c*p.x; q.x = (sin(f) - sin(bend.x))/c; q.y = (cos(bend.x) - cos(f))/c; m = vec3(-sin(f), cos(f), 0.); }
     at = p;
     mat4 k = view*model;
     vec4 e = k*vec4(q, 1.);
@@ -216,17 +203,7 @@
     /* blocks: light on top, dark at the side, so they read as blocks even when they are four dots wide */
     if(kind > 3.5 && kind < 4.5){ vec3 q = abs(at); d = q.y > .499 ? .1 : q.x > .499 ? .95 : .2 + tone*.5; }
     /* steam is thick in the middle and nothing at the edge */
-    if(kind > 4.5 && kind < 5.5) d = pow(max(dot(n, v), 0.), 1.4);
-    /* a drawn page: three rows of panels, some split in two, each with its own grey */
-    if(kind > 5.5){
-      float w = at.x, h = at.z*.5 + .5, row = floor(h*3.), cut = fract(sin(row*7.3 + tone*31.)*43.7)*.4 + .32;
-      float one = step(.45, fract(sin(row*3.1 + tone*17.)*91.3)), col = one*step(cut, w);
-      vec2 lo = vec2(mix(.08, cut + .03, col), row/3. + .035), hi = vec2(one > .5 && col < .5 ? cut - .03 : .93, (row + 1.)/3. - .035);
-      vec2 in2 = min(vec2(w, h) - lo, hi - vec2(w, h)); float in1 = min(in2.x, in2.y*1.6);
-      float grey = fract(sin(row*5.7 + col*9.1 + tone*23.)*57.3), slant = step(.5, fract((w*1.3 + h*(grey - .5)*4.)*3.));
-      float ink = in1 < 0. ? 0. : in1 < .035 ? 1. : mix(grey*.75, .15 + slant*.6, step(.55, grey));
-      d = .08 + .3*pow(1. - lit, 1.4) + ink*.72;
-    }
+    if(kind > 4.5) d = pow(max(dot(n, v), 0.), 1.4);
     d -= glint*.3*tone*step(kind, 2.5);
     o = vec4(clamp(d, .05, 1.)*fade, 0., 0., 1.);
   }`,
@@ -438,32 +415,6 @@
             }
           },
         },
-        pages: {
-          look: [0.72, 0, -0.12, 7.6],
-          draw(s, t, on) {
-            const way = all(turnY(-0.32 + Math.sin(t * 0.4) * 0.22), move(0, -0.3 + Math.sin(t * 0.9) * 0.05, 0), size(1.45, 1.45, 1.08)),
-              sheet = (from, curl, page) => {
-                gl.uniform2f(solid.u.bend, from, curl);
-                put("leaf", way, page, 1, 6);
-              };
-            put("box", all(way, move(0, -0.06, 0), size(2.08, 0.05, 2.12)), 1);
-            /* both halves, a few leaves thick */
-            for (let i = 0; i < 4; i++) {
-              const a = 0.1 + i * 0.09;
-              sheet(a, -a * 1.7, 0.31);
-              sheet(Math.PI - a, a * 1.7, 0.77);
-            }
-            /* one leaf after the other goes over; under the mouse they go faster and follow each other */
-            const turns = (s.turns = (s.turns || []).map((k) => k + s.dt * (0.42 + on * 0.6)).filter((k) => k < 1));
-            if (!turns.length || (on > 0.3 && turns.at(-1) > 0.36)) turns.push(0);
-            for (const turn of turns) {
-              const k = soft(clamp(turn * 1.35)),
-                a = 0.4 + k * (Math.PI - 0.8),
-                lift = Math.sin(k * Math.PI);
-              sheet(a - lift * 0.1, -0.66 * Math.cos(k * Math.PI) - lift * 1.1 + 0.001, k < 0.5 ? 0.31 : 0.77);
-            }
-          },
-        },
         water: {
           look: [0.46, 0, 0.12, 7.7],
           draw(s, t, on) {
@@ -612,8 +563,7 @@
           s.on = s.mx = s.my = 0;
           s.dt = 0;
           s.lap = 0.2;
-          s.turns = [0.3];
-          run(s, { kitchen: 3, headphones: 1.4, screen: 2, pages: 1, water: 1 }[s.name]);
+          run(s, { kitchen: 3, headphones: 1.4, screen: 2, water: 1 }[s.name]);
           s.ease = 0.16;
         }
     },

@@ -1607,8 +1607,8 @@ html:not(.calm) .me .down svg {
 }
 .rest {
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr 1fr 1fr;
-  gap: 6vh 2.6vw;
+  grid-template-columns: 1.35fr 1fr 1fr 1fr;
+  gap: 6vh 3.4vw;
   margin-top: 14vh;
 }
 /* the 3D thing stands behind its title; without 3D there is no gap either */
@@ -1636,15 +1636,9 @@ html:not(.calm) .me .down svg {
   font-size: clamp(17px, 1.3vw, 23px);
   line-height: 1.45;
 }
-@media (max-width: 1180px) {
+@media (max-width: 1000px) {
   .rest {
-    grid-template-columns: repeat(6, 1fr);
-  }
-  .rest div {
-    grid-column: span 2;
-  }
-  .rest div:nth-child(-n + 2) {
-    grid-column: span 3;
+    grid-template-columns: 1fr 1fr;
   }
 }
 @media (max-width: 620px) {
@@ -1652,11 +1646,8 @@ html:not(.calm) .me .down svg {
     padding: 10vh var(--pad) 16vh;
   }
   .rest {
-    display: block;
+    grid-template-columns: 1fr;
     margin-top: 9vh;
-  }
-  .rest div + div {
-    margin-top: 6vh;
   }
 }
 
