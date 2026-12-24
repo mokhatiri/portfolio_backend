@@ -104,6 +104,7 @@
   const scenes = $$(".scene"),
     parts = $$(".part"),
     about = $("#about"),
+    off = $("#off"),
     path = $("#path"),
     index = $("#index"),
     contact = $("#contact"),
@@ -122,7 +123,7 @@
     unit = scenes[0].offsetHeight / 4.5;
     const foot = $(".foot");
     base.foot = foot.offsetHeight - foot.firstElementChild.offsetTop;
-    for (const e of [...scenes, about, path, index, contact, ...$$(".t")])
+    for (const e of [...scenes, about, off, path, index, contact, ...$$(".t")])
       tops.set(e, [e.getBoundingClientRect().top + scrollY, e.offsetHeight]);
     track.span = track.scrollWidth - vw;
     most = document.documentElement.scrollHeight - vh;
@@ -1131,6 +1132,11 @@
     walk(p);
   });
 
+  /* the questions: a press turns the row over to its answer, a second one turns it back */
+  $$(".asked button").forEach(
+    (b) => (b.onclick = () => b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true")),
+  );
+
   /* email: letters get heavier near the mouse */
   {
     const m = $(".mail");
@@ -1206,12 +1212,13 @@
             ...(land ? [unit * 2.1] : []),
             ...scenes.map((e) => start(e) + unit * 1.6),
             start(about),
+            start(off),
             ...years.map((_, k) => start(path) + (tops.get(path)[1] - vh) * Math.min(1, (k + 0.2) / PATH)),
             start(index),
             start(contact) + vh * 0.5,
           ],
           stop = stops.find((v) => v > y + 24) ?? most,
-          long = [about, index].find((e) => y > start(e) - 24 && y < start(e) + tops.get(e)[1] - vh),
+          long = [about, off, index].find((e) => y > start(e) - 24 && y < start(e) + tops.get(e)[1] - vh),
           /* a long page ends with its last line at the bottom of the window, never half-way into the next */
           foot = long ? start(long) + tops.get(long)[1] - vh : 0;
         heading.y = Math.min(most, foot > y + vh * 0.1 ? Math.min(stop, y + vh * 0.8, foot) : stop);
@@ -1555,7 +1562,7 @@
   /* a window that changes width, or a phone that turns, stays at the same place of the story */
   addEventListener("resize", () => {
     if (document.documentElement.clientWidth === vw) return refresh();
-    const e = [contact, index, path, about, ...[...scenes].reverse(), stage].find(
+    const e = [contact, index, path, off, about, ...[...scenes].reverse(), stage].find(
         (x) => x === stage || scrollY >= start(x) - 2,
       ),
       from = e === stage ? 0 : start(e),
