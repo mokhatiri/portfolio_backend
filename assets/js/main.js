@@ -146,6 +146,16 @@
   let live = null,
     seenY = 0;
   const start = (e) => tops.get(e)[0],
+    /* where the face is complete, counted from the top of About. On a narrow screen the photo stands above the text
+       and scrolls away with it, so there it is complete as soon as all of it is in view */
+    whole = () => {
+      const c = $(".face");
+      return c.clientWidth < about.clientWidth * 0.75
+        ? vh * 0.1
+        : Math.min(0, c.parentNode.offsetTop + c.clientHeight - vh * 0.92);
+    },
+    /* where the menu and the arrows stop in About, with the whole face on the screen */
+    faced = () => start(about) + Math.max(0, whole() + vh * 0.08),
     base = {
       rise: 0,
       ink: 0,
@@ -375,7 +385,7 @@
     /* about: words light up as they are read */
     if (y > start(about) - vh && y < start(path)) {
       words.forEach((w) => w.classList.toggle("lit", still || tops.get(w)[0] - y < vh * 0.72));
-      face(clamp((y - start(about) + vh * 0.75) / (vh * 0.85)));
+      face(clamp((y - start(about) - whole()) / (vh * 0.85) + 1));
     }
   }
 
@@ -1185,7 +1195,7 @@
         : h === "#work"
           ? start(scenes[0]) + unit * 1.5
           : h === "#about"
-            ? start(about)
+            ? faced()
             : h === "#contact"
               ? start(contact) + vh * 0.5
               : start($(h)) + ($(h).classList.contains("scene") ? unit * 1.6 : 0)
@@ -1211,7 +1221,7 @@
             ...(land ? [unit * 2.1] : []),
             ...scenes.map((e) => start(e) + unit * 1.6),
             /* far enough for the face to be complete */
-            start(about) + vh * 0.18,
+            faced(),
             ...years.map((_, k) => start(path) + (tops.get(path)[1] - vh) * Math.min(1, (k + 0.2) / PATH)),
             start(index),
             start(contact) + vh * 0.5,
