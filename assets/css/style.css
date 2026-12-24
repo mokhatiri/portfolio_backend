@@ -1589,6 +1589,106 @@ html:not(.calm) .me .down svg {
   color: var(--page);
 }
 
+/* off the job: questions that turn over to their answers, and the rest */
+#off {
+  position: relative;
+  padding: 16vh var(--pad) 22vh;
+  pointer-events: auto;
+}
+#off .bang {
+  font-size: clamp(54px, 12.4vw, 250px);
+  margin-left: -0.05em;
+}
+#off .lead {
+  font-size: clamp(19px, 1.7vw, 30px);
+  line-height: 1.35;
+  font-weight: 560;
+  margin: 4vh 0 5vh;
+}
+.asked li {
+  border-top: 2px solid var(--text);
+}
+.asked li:last-child {
+  border-bottom: 2px solid var(--text);
+}
+.asked button {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  overflow: clip;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: clamp(25px, 3.5vw, 66px);
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  font-weight: 760;
+}
+.asked span {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  padding: 0.42em 0.1em;
+  transition:
+    translate 0.5s cubic-bezier(0.7, 0, 0.2, 1),
+    padding 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0.5s;
+}
+.asked .a {
+  background: var(--text);
+  color: var(--page);
+  padding-inline: 0.5em;
+  translate: 0 101%;
+  visibility: hidden;
+}
+.asked [aria-expanded="true"] .a {
+  translate: 0 0;
+  visibility: visible;
+}
+.asked [aria-expanded="true"] span:first-child {
+  translate: 0 -101%;
+}
+@media (hover: hover) {
+  .asked button:hover span:first-child {
+    padding-left: 0.5em;
+  }
+}
+.rest {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr 1fr;
+  gap: 6vh 3.4vw;
+  margin-top: 14vh;
+}
+.rest h3 {
+  font-size: clamp(30px, 3vw, 58px);
+  line-height: 1;
+  letter-spacing: -0.045em;
+  font-weight: 800;
+  margin: 0 0 0.5em;
+}
+.rest p {
+  font-size: clamp(17px, 1.3vw, 23px);
+  line-height: 1.45;
+}
+@media (max-width: 1000px) {
+  .rest {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 620px) {
+  #off {
+    padding: 10vh var(--pad) 16vh;
+  }
+  .rest {
+    grid-template-columns: 1fr;
+    margin-top: 9vh;
+  }
+}
+
 #path {
   position: relative;
   height: 1220vh;
